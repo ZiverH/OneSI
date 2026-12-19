@@ -10,4 +10,5 @@ psycopg[binary]
 python-docx
 pypdf
 pillow
+rarfile
 reportlab

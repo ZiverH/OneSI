@@ -49,6 +49,14 @@ export const api = {
     fd.append('file', file)
     return request('/documents/upload', { method: 'POST', body: fd })
   },
+  batchPrepare: (files) => {
+    const fd = new FormData()
+    for (const f of files) fd.append('files', f)
+    return request('/documents/batch/prepare', { method: 'POST', body: fd })
+  },
+  batchStart: (batchId) => request(`/documents/batch/${batchId}/start`, { method: 'POST' }),
+  batchCancel: (batchId) => request(`/documents/batch/${batchId}`, { method: 'DELETE' }),
+  analyze: (id) => request(`/documents/${id}/analyze`, { method: 'POST' }),
   review: (id, department_id, comment) =>
     postJson(`/documents/${id}/review`, { department_id: Number(department_id), comment: comment || null }),
   setStatus: (id, status) => postJson(`/documents/${id}/status`, { status }),

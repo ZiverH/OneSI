@@ -38,6 +38,7 @@ export default function DocumentCard({ onChange }) {
   const [error, setError] = useState(null)
   const [actionError, setActionError] = useState(null)
   const [busyStatus, setBusyStatus] = useState(null)
+  const [analyzing, setAnalyzing] = useState(false)
 
   const load = useCallback(() => {
     setError(null)
@@ -66,6 +67,27 @@ export default function DocumentCard({ onChange }) {
     }
   }
 
+  async function reanalyze() {
+    setAnalyzing(true)
+    setActionError(null)
+    try {
+      await api.analyze(doc.id)
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 2000))
+        const fresh = await api.document(doc.id)
+        if (fresh.status !== 'Daxil oldu') {
+          setDoc(fresh)
+          onChange?.()
+          break
+        }
+      }
+    } catch (e) {
+      setActionError(e.message)
+    } finally {
+      setAnalyzing(false)
+    }
+  }
+
   if (error) return <ErrorBox message={error} onRetry={load} />
   if (!doc) return <Loading />
 
@@ -84,6 +106,15 @@ export default function DocumentCard({ onChange }) {
           </p>
         </div>
       </div>
+
+      {doc.status === 'Daxil oldu' && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+          <span>Sənəd hələ süni intellekt tərəfindən təhlil olunmayıb və ya təhlil davam edir.</span>
+          <button className={btnSecondary} disabled={analyzing} onClick={reanalyze}>
+            {analyzing ? '...' : 'Təhlil et'}
+          </button>
+        </div>
+      )}
 
       {doc.error && (
         <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">

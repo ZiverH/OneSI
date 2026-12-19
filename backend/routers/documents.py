@@ -1,6 +1,13 @@
+import json
+import logging
 import mimetypes
 import os
+import re
+import shutil
+import tempfile
+import threading
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 from typing import Optional
@@ -13,17 +20,37 @@ from sqlalchemy.orm import Session
 
 from ai.classifier import classify_document
 from ai.files import SUPPORTED, docx_to_text, sniff_pdf
-from ai.schema import STATUS_RECEIVED, STATUS_ROUTED, STATUSES
-from backend.db import ROOT, get_db
+from ai.providers import claude as claude_provider
+from ai.schema import STATUS_RECEIVED, STATUS_REVIEW, STATUS_ROUTED, STATUSES
+from backend.archives import ARCHIVE_EXTS, MAX_FILES, ArchiveError, unpack
+from backend.db import ROOT, SessionLocal, get_db
 from backend.models import Correction, Department, Document, History
 from backend.serializers import dept_full, document_out, history_out, is_overdue
 
+log = logging.getLogger("onesi")
 router = APIRouter(prefix="/documents")
 
 UPLOAD_DIR = ROOT / (os.getenv("UPLOAD_DIR") or "uploads")
+STAGING_DIR = UPLOAD_DIR / "staging"
 ACTOR_AI = "Süni intellekt"
 ACTOR_OPERATOR = "Operator"
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+MAX_UPLOAD_BYTES = 200 * 1024 * 1024
+# rough USD per document, for the confirmation dialog only
+COST_PER_DOC = {"claude-opus": 0.03, "claude-sonnet": 0.015, "claude-haiku": 0.001, "claude-fable": 0.06}
+
+_executor = ThreadPoolExecutor(max_workers=int(os.getenv("AI_WORKERS") or 3), thread_name_prefix="ai")
+_inflight: set[int] = set()  # queued or running, so a document is never analyzed (and billed) twice
+_inflight_lock = threading.Lock()
+
+
+def _queue(doc_id: int) -> bool:
+    with _inflight_lock:
+        if doc_id in _inflight:
+            return False
+        _inflight.add(doc_id)
+    _executor.submit(_analyze_background, doc_id)
+    return True
 
 
 class ReviewIn(BaseModel):
@@ -54,32 +81,156 @@ def _log(db: Session, doc: Document, actor: str, action: str, old=None, new=None
                    old_value=None if old is None else str(old), new_value=None if new is None else str(new)))
 
 
-@router.post("/upload")
-def upload(file: UploadFile = File(...), db: Session = Depends(get_db)):
-    name = Path(file.filename or "sened").name
+def _create_document(db: Session, name: str, data: bytes) -> Document:
     ext = Path(name).suffix.lower()
-    if ext not in SUPPORTED:
-        raise HTTPException(400, f"Dəstəklənməyən fayl növü: {ext or '?'} (PDF, JPG, PNG, DOCX)")
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     stored = UPLOAD_DIR / f"{uuid.uuid4().hex}{ext}"
-    stored.write_bytes(file.file.read())
-
+    stored.write_bytes(data)
     if sniff_pdf(stored):
         mime = "application/pdf"
     elif ext == ".docx":
         mime = DOCX_MIME
     else:
         mime = mimetypes.guess_type(name)[0] or "application/octet-stream"
-    doc = Document(file_path=str(stored.relative_to(ROOT)), original_name=name, mime=mime, status=STATUS_RECEIVED)
+    try:
+        file_path = str(stored.relative_to(ROOT))
+    except ValueError:  # UPLOAD_DIR outside the project (absolute path); ROOT / abs_path == abs_path
+        file_path = str(stored)
+    doc = Document(file_path=file_path, original_name=name, mime=mime, status=STATUS_RECEIVED)
     db.add(doc)
     db.flush()
     _log(db, doc, ACTOR_OPERATOR, "Sənəd yükləndi", None, STATUS_RECEIVED)
     db.commit()
+    return doc
 
-    departments = [dept_full(d) for d in db.scalars(select(Department).order_by(Department.id))]
-    by_code = {d["code"]: d["id"] for d in departments}
-    res = classify_document(str(stored), departments)
 
+def _departments(db: Session) -> list[dict]:
+    return [dept_full(d) for d in db.scalars(select(Department).order_by(Department.id))]
+
+
+def _analyze_and_save(db: Session, doc: Document):
+    departments = _departments(db)
+    path = str(ROOT / doc.file_path)
+    db.commit()  # release the sqlite lock while the model works
+    res = classify_document(path, departments)
+    db.refresh(doc)
+    _apply_result(db, doc, res, {d["code"]: d["id"] for d in departments})
+
+
+def _analyze_background(doc_id: int):
+    try:
+        with SessionLocal() as db:
+            doc = db.get(Document, doc_id)
+            if doc:
+                _analyze_and_save(db, doc)
+    except Exception as e:  # never leave a document stuck silently
+        log.exception("background analysis failed for document %s", doc_id)
+        with SessionLocal() as db:
+            doc = db.get(Document, doc_id)
+            if doc and doc.status == STATUS_RECEIVED:
+                doc.error = f"Daxili xəta: {type(e).__name__}"
+                _log(db, doc, ACTOR_AI, "Status dəyişdi", doc.status, STATUS_REVIEW)
+                doc.status = STATUS_REVIEW
+                db.commit()
+    finally:
+        with _inflight_lock:
+            _inflight.discard(doc_id)
+
+
+@router.post("/upload")
+def upload(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    name = Path(file.filename or "sened").name
+    ext = Path(name).suffix.lower()
+    if ext not in SUPPORTED:
+        raise HTTPException(400, f"Dəstəklənməyən fayl növü: {ext or '?'} (PDF, JPG, PNG, DOCX)")
+    doc = _create_document(db, name, file.file.read())
+    _analyze_and_save(db, doc)
+    db.refresh(doc)
+    return document_out(doc)
+
+
+def _est_cost(n: int) -> tuple[str, float]:
+    model = claude_provider.model_name() if (os.getenv("AI_PROVIDER") or "claude") == "claude" else os.getenv("GEMINI_MODEL") or "gemini"
+    per = next((v for k, v in COST_PER_DOC.items() if model.startswith(k)), 0.015)
+    return model, round(n * per, 2)
+
+
+def _batch_dir(batch_id: str) -> Path:
+    if not re.fullmatch(r"[0-9a-f]{32}", batch_id):
+        raise HTTPException(404, "Paket tapılmadı")
+    d = STAGING_DIR / batch_id
+    if not (d / "manifest.json").exists():
+        raise HTTPException(404, "Paket tapılmadı və ya artıq başladılıb")
+    return d
+
+
+@router.post("/batch/prepare")
+def batch_prepare(files: list[UploadFile] = File(...)):
+    """Unpacks archives and stages documents; nothing is sent to the AI until /start."""
+    found: list[tuple[str, bytes]] = []
+    skipped: list[dict] = []
+    for f in files:
+        name = Path(f.filename or "sened").name
+        ext = Path(name).suffix.lower()
+        if f.size is not None and f.size > MAX_UPLOAD_BYTES:
+            skipped.append({"name": name, "reason": "fayl çox böyükdür"})
+            continue
+        if ext in ARCHIVE_EXTS:
+            with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
+                shutil.copyfileobj(f.file, tmp)
+            try:
+                members, skip = unpack(tmp.name, ext)
+            except ArchiveError as e:
+                skipped.append({"name": name, "reason": str(e)})
+                continue
+            finally:
+                os.unlink(tmp.name)
+            found += [(f"{name}: {m.name}", m.data) for m in members]
+            skipped += [{"name": f"{name}: {s.name}", "reason": s.reason} for s in skip]
+        elif ext in SUPPORTED:
+            found.append((name, f.file.read()))
+        else:
+            skipped.append({"name": name, "reason": "dəstəklənməyən fayl növü"})
+
+    for name, _ in found[MAX_FILES:]:
+        skipped.append({"name": name, "reason": f"limit: bir dəfəyə {MAX_FILES} sənəd"})
+    found = found[:MAX_FILES]
+
+    batch_id = None
+    if found:
+        batch_id = uuid.uuid4().hex
+        d = STAGING_DIR / batch_id
+        d.mkdir(parents=True)
+        manifest = []
+        for i, (name, data) in enumerate(found):
+            fname = f"{i}{Path(name).suffix.lower()}"
+            (d / fname).write_bytes(data)
+            manifest.append({"name": name, "file": fname})
+        (d / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+    model, cost = _est_cost(len(found))
+    return {"batch_id": batch_id, "files": [n for n, _ in found], "skipped": skipped,
+            "count": len(found), "model": model, "est_cost_usd": cost}
+
+
+@router.post("/batch/{batch_id}/start")
+def batch_start(batch_id: str, db: Session = Depends(get_db)):
+    d = _batch_dir(batch_id)
+    manifest = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
+    (d / "manifest.json").unlink()  # a second /start must not double-charge
+    docs = [_create_document(db, m["name"], (d / m["file"]).read_bytes()) for m in manifest]
+    shutil.rmtree(d, ignore_errors=True)
+    for doc in docs:
+        _queue(doc.id)
+    return [document_out(doc) for doc in docs]
+
+
+@router.delete("/batch/{batch_id}")
+def batch_cancel(batch_id: str):
+    shutil.rmtree(_batch_dir(batch_id), ignore_errors=True)
+    return {"ok": True}
+
+
+def _apply_result(db: Session, doc: Document, res: dict, by_code: dict):
     dept_id = by_code.get(res.get("department_code"))
     doc.doc_type = res.get("doc_type")
     doc.sender = res.get("sender")
@@ -104,14 +255,15 @@ def upload(file: UploadFile = File(...), db: Session = Depends(get_db)):
          f"{code}, əminlik {round((res.get('confidence') or 0) * 100)}%")
     _log(db, doc, ACTOR_AI, "Status dəyişdi", STATUS_RECEIVED, doc.status)
     db.commit()
-    db.refresh(doc)
-    return document_out(doc)
 
 
 @router.get("")
 def list_documents(status: Optional[str] = None, department_id: Optional[int] = None,
-                   overdue: Optional[bool] = None, db: Session = Depends(get_db)):
+                   overdue: Optional[bool] = None, ids: Optional[str] = None, db: Session = Depends(get_db)):
     q = select(Document).order_by(Document.uploaded_at.desc(), Document.id.desc())
+    if ids:
+        id_list = [int(x) for x in ids.split(",") if x.strip().isdigit()][:200]
+        q = q.where(Document.id.in_(id_list))
     if status:
         q = q.where(Document.status == status)
     if department_id:
@@ -167,6 +319,17 @@ def review(doc_id: int, body: ReviewIn, db: Session = Depends(get_db)):
         doc.status = STATUS_ROUTED
     db.commit()
     db.refresh(doc)
+    return document_out(doc)
+
+
+@router.post("/{doc_id}/analyze")
+def analyze(doc_id: int, db: Session = Depends(get_db)):
+    """Re-run the AI for a document stuck in 'Daxil oldu' (e.g. the server restarted mid-batch)."""
+    doc = _get(db, doc_id)
+    if doc.status != STATUS_RECEIVED:
+        raise HTTPException(400, "Yalnız 'Daxil oldu' statusunda olan sənəd yenidən təhlil edilə bilər")
+    if not _queue(doc.id):
+        raise HTTPException(409, "Sənəd artıq təhlil olunur")
     return document_out(doc)
 
 

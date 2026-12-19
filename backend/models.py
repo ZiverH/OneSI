@@ -73,6 +73,15 @@ class History(Base):
     document: Mapped[Document] = relationship(back_populates="history")
 
 
+class MailState(Base):
+    """Last processed IMAP UID per mailbox folder, so letters already opened in Gmail are not skipped."""
+    __tablename__ = "mail_state"
+
+    key: Mapped[str] = mapped_column(String(300), primary_key=True)  # user|folder|uidvalidity
+    last_uid: Mapped[int] = mapped_column(Integer)
+    at: Mapped[datetime] = mapped_column(DateTime, default=now, onupdate=now)
+
+
 class Correction(Base):
     __tablename__ = "corrections"
 

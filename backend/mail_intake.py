@@ -24,7 +24,7 @@ from sqlalchemy import select
 from ai.files import SUPPORTED
 from backend.archives import ARCHIVE_EXTS, MAX_FILES, ArchiveError, unpack
 from backend.db import SessionLocal
-from backend.models import Document
+from backend.models import Document, MailState
 
 log = logging.getLogger("onesi.mail")
 
@@ -197,8 +197,30 @@ def status() -> dict:
     }
 
 
+def _get_last_uid(key: str) -> int | None:
+    with SessionLocal() as db:
+        st = db.get(MailState, key)
+        return st.last_uid if st else None
+
+
+def _set_last_uid(key: str, uid: int):
+    with SessionLocal() as db:
+        st = db.get(MailState, key) or MailState(key=key, last_uid=0)
+        st.last_uid = max(st.last_uid or 0, uid)
+        db.add(st)
+        db.commit()
+
+
+def _uids(imap, criteria: str) -> list[int]:
+    typ, data = imap.uid("SEARCH", None, criteria)
+    return sorted(int(x) for x in (data[0] or b"").split()) if typ == "OK" and data else []
+
+
 def poll_once() -> dict:
-    """Fetch unread letters, store them, mark them read. Safe to call from the API and the poller thread."""
+    """Fetch letters newer than the last processed one (read or not), store them, mark them read.
+
+    The first run on a mailbox takes only unread letters and remembers the newest UID; after that every
+    new UID is processed even if someone already opened it in Gmail. Safe to call from the API and the poller."""
     cfg = config()
     if not configured(cfg):
         raise RuntimeError("E-poçt qoşulmayıb: .env faylında IMAP_HOST, IMAP_USER, IMAP_PASSWORD doldurun")
@@ -217,13 +239,26 @@ def poll_once() -> dict:
             typ, _ = imap.select(cfg["folder"])
             if typ != "OK":
                 raise RuntimeError(f"Qovluq tapılmadı: {cfg['folder']}")
-            typ, data = imap.uid("SEARCH", None, "UNSEEN")
-            uids = (data[0] or b"").split() if typ == "OK" else []
+            _, validity = imap.response("UIDVALIDITY")
+            vv = (validity[0].decode() if validity and validity[0] else "0")
+            key = f"{cfg['user'].lower()}|{cfg['folder']}|{vv}"
+            last = _get_last_uid(key)
+            if last is None:
+                uids = _uids(imap, "UNSEEN")
+                newest = max(_uids(imap, "ALL") or [0])
+            else:
+                uids = [u for u in _uids(imap, f"UID {last + 1}:*") if u > last]
+                newest = 0
             result["remaining"] = max(0, len(uids) - cfg["max_per_poll"])
-            for uid in uids[:cfg["max_per_poll"]]:
+            batch = uids[:cfg["max_per_poll"]]
+            if not result["remaining"]:
+                _set_last_uid(key, newest)  # first run: older letters are history, not new documents
+            for n in batch:
+                uid = str(n).encode()
                 typ, parts = imap.uid("FETCH", uid, "(BODY.PEEK[])")
                 raw = next((p[1] for p in parts or [] if isinstance(p, tuple)), None)
                 if typ != "OK" or raw is None:
+                    _set_last_uid(key, n)
                     continue
                 try:
                     with SessionLocal() as db:
@@ -232,6 +267,7 @@ def poll_once() -> dict:
                     log.exception("mail ingest failed uid=%s", uid)
                     r = {"status": "error", "error": str(e)[:300], "doc_ids": [], "skipped": []}
                 imap.uid("STORE", uid, "+FLAGS", "(\\Seen)")
+                _set_last_uid(key, n)
                 result["messages"] += 1
                 result["documents"] += len(r["doc_ids"])
                 result["letters"].append(r)

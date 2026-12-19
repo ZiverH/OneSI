@@ -1,0 +1,80 @@
+from datetime import date, datetime
+from typing import Optional
+
+from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from backend.db import Base
+
+
+def now() -> datetime:
+    return datetime.now()
+
+
+class Department(Base):
+    __tablename__ = "departments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code: Mapped[str] = mapped_column(String(50), unique=True, index=True)
+    name_az: Mapped[str] = mapped_column(String(200))
+    description_az: Mapped[Optional[str]] = mapped_column(Text)
+    responsible_name: Mapped[Optional[str]] = mapped_column(String(200))
+    responsible_contact: Mapped[Optional[str]] = mapped_column(String(200))
+
+
+class Document(Base):
+    __tablename__ = "documents"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    file_path: Mapped[str] = mapped_column(String(500))
+    original_name: Mapped[str] = mapped_column(String(300))
+    mime: Mapped[Optional[str]] = mapped_column(String(100))
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    doc_type: Mapped[Optional[str]] = mapped_column(String(50))
+    sender: Mapped[Optional[str]] = mapped_column(String(300))
+    doc_number: Mapped[Optional[str]] = mapped_column(String(100))
+    doc_date: Mapped[Optional[date]] = mapped_column(Date)
+    subject: Mapped[Optional[str]] = mapped_column(Text)
+    deadline: Mapped[Optional[date]] = mapped_column(Date)
+    amount: Mapped[Optional[float]] = mapped_column(Float)
+    summary_az: Mapped[Optional[str]] = mapped_column(Text)
+    department_id: Mapped[Optional[int]] = mapped_column(ForeignKey("departments.id"))
+    ai_department_id: Mapped[Optional[int]] = mapped_column(ForeignKey("departments.id"))
+    ai_reason_az: Mapped[Optional[str]] = mapped_column(Text)
+    confidence: Mapped[Optional[float]] = mapped_column(Float)
+    status: Mapped[str] = mapped_column(String(30), index=True)
+    model_used: Mapped[Optional[str]] = mapped_column(String(100))
+    latency_ms: Mapped[Optional[int]] = mapped_column(Integer)
+    error: Mapped[Optional[str]] = mapped_column(Text)
+    raw_ai_json: Mapped[Optional[str]] = mapped_column(Text)
+
+    department: Mapped[Optional[Department]] = relationship(foreign_keys=[department_id])
+    ai_department: Mapped[Optional[Department]] = relationship(foreign_keys=[ai_department_id])
+    history: Mapped[list["History"]] = relationship(
+        back_populates="document", order_by="History.at", cascade="all, delete-orphan"
+    )
+
+
+class History(Base):
+    __tablename__ = "history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("documents.id"), index=True)
+    at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    actor: Mapped[str] = mapped_column(String(100))
+    action: Mapped[str] = mapped_column(String(200))
+    old_value: Mapped[Optional[str]] = mapped_column(Text)
+    new_value: Mapped[Optional[str]] = mapped_column(Text)
+
+    document: Mapped[Document] = relationship(back_populates="history")
+
+
+class Correction(Base):
+    __tablename__ = "corrections"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("documents.id"), index=True)
+    ai_department_id: Mapped[Optional[int]] = mapped_column(ForeignKey("departments.id"))
+    correct_department_id: Mapped[int] = mapped_column(ForeignKey("departments.id"))
+    comment: Mapped[Optional[str]] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(DateTime, default=now)

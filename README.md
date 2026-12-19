@@ -5,12 +5,23 @@
 
 ## Структура
 ```
-ai/          classifier.py, prompts.py, schema.py, files.py, providers/ (claude.py, gemini.py)   — Cəmil
-backend/     FastAPI + SQLite                                                                   — Elşən
-frontend/    React + Vite + Tailwind                                                            — Zivər
-data/        departments.json, docs/, labels.csv, eval.py                                       — Sevinc
+ai/          classifier.py, prompts.py, schema.py, files.py, providers/ (claude.py, gemini.py)
+backend/     FastAPI: main.py, db.py, models.py, serializers.py, routers/
+frontend/    React + Vite + Tailwind
+data/        departments.json, build_labels.py, eval.py, raw/ (реальные документы, в .gitignore)
 uploads/     сохранённые файлы (в .gitignore)
 ```
+
+## Запуск (два терминала)
+```powershell
+uvicorn backend.main:app --reload --port 8000      # из корня репозитория; API: http://localhost:8000/docs
+```
+```powershell
+cd frontend; npm install; npm run dev                # http://localhost:5173
+```
+База: `DATABASE_URL` в `.env`. По умолчанию SQLite (`onesi.db`), для PostgreSQL в Docker —
+`postgresql+psycopg://user:pass@localhost:5432/onesi`. Таблицы и отделы из `data/departments.json`
+создаются автоматически при старте backend.
 
 ## Установка
 ```powershell
@@ -43,3 +54,14 @@ result = classify_document(file_path, load_departments())
   В каждой папке пара файлов: сам документ + карточка из системы документооборота
   (`qnv.docx` / PDF) с историей «İcra üçün → кому» — источник правильной разметки.
 - `data/labels.csv` — `file_name,true_department_code,true_doc_type`.
+
+### Разметка и точность
+```powershell
+python data/build_labels.py     # -> data/raw/cards.csv, executors.csv, labels.csv
+```
+Затем в `data/raw/executors.csv` вписать `department_code` для каждого исполнителя/типа и запустить
+скрипт ещё раз — `labels.csv` заполнится.
+```powershell
+python data/eval.py --limit 20            # точность на случайных 20 документах
+python data/eval.py --provider gemini     # сравнить провайдера
+```

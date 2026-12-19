@@ -22,6 +22,11 @@ class LoadedFile:
         return base64.standard_b64encode(self.data).decode("ascii")
 
 
+def sniff_pdf(path: Path) -> bool:
+    with open(path, "rb") as fh:
+        return fh.read(5) == b"%PDF-"
+
+
 def docx_to_text(path: Path) -> str:
     import docx
 
@@ -58,7 +63,7 @@ def load_file(file_path: str) -> LoadedFile:
     ext = path.suffix.lower()
     if ext not in SUPPORTED:
         raise ValueError(f"Dəstəklənməyən fayl növü: {ext}")
-    if ext == ".pdf":
+    if ext == ".pdf" or sniff_pdf(path):
         return LoadedFile("pdf", "application/pdf", data=path.read_bytes())
     if ext == ".docx":
         return LoadedFile("text", "text/plain", text=docx_to_text(path))

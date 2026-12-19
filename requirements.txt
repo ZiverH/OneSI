@@ -6,5 +6,8 @@ fastapi
 uvicorn[standard]
 sqlalchemy>=2
 python-multipart
+psycopg[binary]
+python-docx
+pypdf
 pillow
 reportlab

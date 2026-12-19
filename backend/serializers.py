@@ -1,3 +1,4 @@
+import json
 from datetime import date
 
 from backend.models import Department, Document, History
@@ -49,7 +50,15 @@ def document_out(doc: Document) -> dict:
         "latency_ms": doc.latency_ms,
         "error": doc.error,
         "overdue": is_overdue(doc),
+        "scoring": _json(doc.scoring_json),
     }
+
+
+def _json(v):
+    try:
+        return json.loads(v) if v else None
+    except ValueError:
+        return None
 
 
 def history_out(h: History) -> dict:

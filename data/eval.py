@@ -40,6 +40,8 @@ def main():
     ap.add_argument("--labels", default=str(ROOT / "data" / "raw" / "labels.csv"))
     ap.add_argument("--docs", default=str(ROOT / "data" / "raw"))
     ap.add_argument("--limit", type=int, default=0, help="random sample of N documents")
+    ap.add_argument("--skip", type=int, default=0,
+                    help="skip the first N of the shuffled order (documents already used for tuning)")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--seed", type=int, default=42)
     args = ap.parse_args()
@@ -47,9 +49,11 @@ def main():
     labels = read_labels(Path(args.labels))
     if not labels:
         sys.exit(f"{args.labels}: no labels. Run data/build_labels.py and fill executors.csv first.")
-    if args.limit:
+    if args.limit or args.skip:
         random.Random(args.seed).shuffle(labels)
-        labels = labels[:args.limit]
+        labels = labels[args.skip:]
+        if args.limit:
+            labels = labels[:args.limit]
     departments = load_departments()
     docs_root = Path(args.docs)
 
@@ -82,6 +86,15 @@ def main():
     print(f"Doc type accuracy:            {pct(type_ok, typed)}")
     print(f"Sent to manual review:        {pct(len(review), n)}")
     print(f"Accuracy among confident:     {pct(conf_ok, len(confident))}")
+    threshold = float(os.getenv("CONFIDENCE_THRESHOLD", "0.75"))
+    ai_only = [(row, r) for row, r in results if (r.get("scoring") or {}).get("llm", 0) >= threshold]
+    if any(r.get("scoring") for _, r in results):
+        ai_ok = sum(r["department_code"] == row["true_department_code"] for row, r in ai_only)
+        print(f"  for comparison, AI alone:   review {pct(n - len(ai_only), n)}, "
+              f"accuracy among confident {pct(ai_ok, len(ai_only))}")
+        agree = sum(1 for _, r in results if (r.get("scoring") or {}).get("rule_agrees"))
+        clash = sum(1 for _, r in results if (r.get("scoring") or {}).get("rule_code") and not r["scoring"].get("rule_agrees"))
+        print(f"Rules agree / disagree:       {agree} / {clash}")
     print(f"AI errors:                    {errors}")
     print(f"Avg latency:                  {sum(lat) / len(lat) / 1000:.1f}s" if lat else "Avg latency: —")
     print(f"Wall time:                    {time.perf_counter() - started:.0f}s")
@@ -99,11 +112,14 @@ def main():
     with out.open("w", encoding="utf-8-sig", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["file_name", "true_department_code", "pred_department_code", "true_doc_type", "pred_doc_type",
-                    "confidence", "status", "latency_ms", "model_used", "error", "reason_az"])
+                    "confidence", "status", "latency_ms", "model_used", "error", "reason_az",
+                    "llm_confidence", "alt_department_code", "alt_confidence", "rule_department_code", "review_reasons"])
         for row, r in results:
+            s = r.get("scoring") or {}
             w.writerow([row["file_name"], row["true_department_code"], r["department_code"], row.get("true_doc_type"),
                         r["doc_type"], r["confidence"], r["status"], r["latency_ms"], r["model_used"], r.get("error"),
-                        r["reason_az"]])
+                        r["reason_az"], s.get("llm"), s.get("alt_code"), s.get("alt"), s.get("rule_code"),
+                        "; ".join(s.get("review_reasons") or [])])
     print(f"\nPer-document results: {out.relative_to(ROOT)}")
 
 

@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from ai.classifier import classify_document
 from ai.files import SUPPORTED, docx_to_text, sniff_pdf
 from ai.providers import claude as claude_provider
+from ai.rules import document_text, norm
 from ai.schema import STATUS_RECEIVED, STATUS_REVIEW, STATUS_ROUTED, STATUSES
 from backend.archives import ARCHIVE_EXTS, MAX_FILES, ArchiveError, unpack
 from backend.db import ROOT, SessionLocal, get_db
@@ -108,11 +109,41 @@ def _departments(db: Session) -> list[dict]:
     return [dept_full(d) for d in db.scalars(select(Department).order_by(Department.id))]
 
 
+def _stems(text: str) -> set[str]:
+    # crude stemming for an agglutinative language: compare the first 6 letters of words
+    return {w[:6] for w in re.findall(r"\w+", norm(text)) if len(w) >= 4}
+
+
+def _examples(db: Session, path: str, exclude_id: int, limit: int = 3) -> list[dict]:
+    """Operator corrections most similar to this document, as few-shot examples for the prompt."""
+    rows = db.execute(
+        select(Correction, Document).join(Document, Correction.document_id == Document.id)
+        .where(Document.id != exclude_id).order_by(Correction.at.desc(), Correction.id.desc()).limit(200)
+    ).all()
+    if not rows:
+        return []
+    codes = {d.id: d.code for d in db.scalars(select(Department))}
+    words = _stems(document_text(path)[:4000])
+    seen, scored = set(), []
+    for i, (corr, d) in enumerate(rows):
+        desc = " — ".join(x for x in (d.subject, d.summary_az) if x)
+        if d.id in seen or not desc or corr.correct_department_id not in codes:
+            continue
+        seen.add(d.id)
+        t = _stems(desc)
+        sim = len(words & t) / len(words | t) if words and t else 0.0
+        scored.append((sim, -i, {"text": desc[:300], "correct": codes[corr.correct_department_id],
+                                  "ai": codes.get(corr.ai_department_id)}))
+    scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    return [x[2] for x in scored[:limit]]
+
+
 def _analyze_and_save(db: Session, doc: Document):
     departments = _departments(db)
     path = str(ROOT / doc.file_path)
+    examples = _examples(db, path, doc.id)
     db.commit()  # release the sqlite lock while the model works
-    res = classify_document(path, departments)
+    res = classify_document(path, departments, examples=examples)
     db.refresh(doc)
     _apply_result(db, doc, res, {d["code"]: d["id"] for d in departments})
 
@@ -248,11 +279,15 @@ def _apply_result(db: Session, doc: Document, res: dict, by_code: dict):
     doc.latency_ms = res.get("latency_ms")
     doc.error = res.get("error")
     doc.raw_ai_json = res.get("raw_ai_json")
+    doc.scoring_json = json.dumps(res["scoring"], ensure_ascii=False) if res.get("scoring") else None
     doc.status = res["status"]
 
     code = res.get("department_code") or "—"
     _log(db, doc, ACTOR_AI, "Süni intellekt təhlili", None,
          f"{code}, əminlik {round((res.get('confidence') or 0) * 100)}%")
+    reasons = (res.get("scoring") or {}).get("review_reasons") or []
+    if doc.status == STATUS_REVIEW and reasons:
+        _log(db, doc, ACTOR_AI, "Yoxlamaya göndərilmə səbəbi", None, "; ".join(reasons))
     _log(db, doc, ACTOR_AI, "Status dəyişdi", STATUS_RECEIVED, doc.status)
     db.commit()
 

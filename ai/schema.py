@@ -27,3 +27,6 @@ class DocAnalysis(BaseModel):
     reason_az: str
     summary_az: str
     confidence: float = Field(description="0.0 - 1.0")
+    department_code_alt: Optional[str] = None
+    confidence_alt: float = 0.0
+    readable: bool = True

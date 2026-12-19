@@ -4,7 +4,7 @@ import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import select
+from sqlalchemy import inspect, select, text
 
 from backend.db import ROOT, Base, SessionLocal, engine
 from backend.models import Department
@@ -25,7 +25,21 @@ def seed_departments():
         db.commit()
 
 
+def add_missing_columns():
+    """create_all does not alter existing tables; add new nullable columns by hand (sqlite and postgres)."""
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if not insp.has_table(table.name):
+                continue
+            have = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name not in have and col.nullable:
+                    conn.execute(text(f'ALTER TABLE {table.name} ADD COLUMN {col.name} {col.type.compile(engine.dialect)}'))
+
+
 Base.metadata.create_all(engine)
+add_missing_columns()
 seed_departments()
 
 app = FastAPI(title="OneSI API")

@@ -11,7 +11,9 @@ from pydantic import ValidationError
 
 from ai.files import load_file
 from ai.prompts import RETRY_INSTRUCTION, USER_INSTRUCTION, build_system_prompt
-from ai.schema import STATUS_REVIEW, STATUS_ROUTED, DocAnalysis
+from ai.rules import document_text, load_rules, match
+from ai.schema import STATUS_REVIEW, DocAnalysis
+from ai.scoring import combine
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
@@ -57,8 +59,11 @@ def _failure(error: str, model: str, started: float, raw: str = "") -> dict:
     }
 
 
-def classify_document(file_path: str, departments: list[dict], provider: str | None = None) -> dict:
-    """Analyze one document. Never raises: on any failure returns status=Yoxlamada, confidence=0."""
+def classify_document(file_path: str, departments: list[dict], provider: str | None = None,
+                      examples: list[dict] | None = None) -> dict:
+    """Analyze one document. Never raises: on any failure returns status=Yoxlamada, confidence=0.
+
+    examples: operator corrections for similar documents, [{"text", "correct", "ai"}] (few-shot)."""
     provider = (provider or os.getenv("AI_PROVIDER") or "claude").lower()
     threshold = float(os.getenv("CONFIDENCE_THRESHOLD", "0.75"))
     started = time.perf_counter()
@@ -67,7 +72,8 @@ def classify_document(file_path: str, departments: list[dict], provider: str | N
     try:
         mod = _provider_module(provider)
         f = load_file(file_path)
-        system = build_system_prompt(departments)
+        rules = load_rules()
+        system = build_system_prompt(departments, rules.get("boundaries_az"), examples)
         prompts = [USER_INSTRUCTION]
         last_error = ""
         for attempt in range(2):
@@ -93,9 +99,12 @@ def classify_document(file_path: str, departments: list[dict], provider: str | N
         result["department_code"] = None
         result["confidence"] = 0.0
 
+    result["confidence_alt"] = max(0.0, min(1.0, result.get("confidence_alt") or 0.0))
+    rule = match(document_text(file_path), rules)
+    combine(result, rule, threshold, {d["code"]: d["name_az"] for d in departments})
+
     latency_ms = int((time.perf_counter() - started) * 1000)
     result.update({
-        "status": STATUS_ROUTED if result["confidence"] >= threshold else STATUS_REVIEW,
         "model_used": model,
         "latency_ms": latency_ms,
         "raw_ai_json": raw,

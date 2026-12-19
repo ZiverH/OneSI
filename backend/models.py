@@ -47,6 +47,7 @@ class Document(Base):
     latency_ms: Mapped[Optional[int]] = mapped_column(Integer)
     error: Mapped[Optional[str]] = mapped_column(Text)
     raw_ai_json: Mapped[Optional[str]] = mapped_column(Text)
+    scoring_json: Mapped[Optional[str]] = mapped_column(Text)  # confidence breakdown (ai.scoring)
 
     department: Mapped[Optional[Department]] = relationship(foreign_keys=[department_id])
     ai_department: Mapped[Optional[Department]] = relationship(foreign_keys=[ai_department_id])

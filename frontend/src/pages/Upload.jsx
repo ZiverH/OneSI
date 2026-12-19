@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api.js'
 import DocumentFields, { TextBlock } from '../components/DocumentFields.jsx'
+import ScoreBreakdown from '../components/ScoreBreakdown.jsx'
 import { Card, Confidence, ErrorBox, PageHeader, Spinner, StatusBadge, btnPrimary, btnSecondary } from '../components/ui.jsx'
 
 const ACCEPT = '.pdf,.jpg,.jpeg,.png,.webp,.docx,.zip,.rar'
@@ -32,6 +33,11 @@ function SingleResult({ result, onNew }) {
         }
       >
         <DocumentFields doc={result} />
+        {result.scoring && (
+          <div className="mt-6">
+            <ScoreBreakdown scoring={result.scoring} />
+          </div>
+        )}
         <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
           <TextBlock title="İzah" text={result.ai_reason_az} />
           <TextBlock title="Qısa məzmun" text={result.summary_az} />

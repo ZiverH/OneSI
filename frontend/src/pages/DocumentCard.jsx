@@ -4,6 +4,7 @@ import { api, fileUrl, STATUSES } from '../api.js'
 import { dash, fmtDateTime } from '../format.js'
 import DocumentFields, { TextBlock } from '../components/DocumentFields.jsx'
 import ReviewForm from '../components/ReviewForm.jsx'
+import ScoreBreakdown from '../components/ScoreBreakdown.jsx'
 import { Card, ErrorBox, Loading, btnSecondary } from '../components/ui.jsx'
 
 function Preview({ doc }) {
@@ -134,6 +135,11 @@ export default function DocumentCard({ onChange }) {
               <p className="mt-4 text-xs text-slate-500">
                 Sİ təklifi: <span className="font-medium">{doc.ai_department.name_az}</span>
               </p>
+            )}
+            {doc.scoring && (
+              <div className="mt-6">
+                <ScoreBreakdown scoring={doc.scoring} />
+              </div>
             )}
             <div className="mt-6 space-y-4">
               <TextBlock title="Süni intellektin izahı" text={doc.ai_reason_az} />

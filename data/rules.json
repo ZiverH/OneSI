@@ -1,0 +1,21 @@
+﻿{
+  "_comment": "Deterministic keyword rules: a second opinion next to the AI. Phrases are matched case-insensitively in the document text. A department wins when it has at least min_hits phrases and more than any other department. Edit freely, then check with: python data/rules_eval.py",
+  "min_hits": 1,
+  "keywords": {
+    "HR": ["işdən azad", "vəzifədən azad", "ödənişsiz məzuniyyət", "əmək məzuniyyəti", "ezamiyyə", "ezam olun", "işə qəbul", "işə bərpa", "əmək müqaviləsi", "ştat vahidi", "kadr"],
+    "TELEBE": ["akademik məzuniyyət", "diplom", "arayış", "attestat", "transkript", "yataqxana", "təqaüd", "tələbə bileti", "köçürülmə"],
+    "TEDRIS": ["akademik borc", "kredit borc", "kreditin tanınması", "kreditlərin tanınması", "ekvivalent", "dərs cədvəl", "tədris planı", "interaktiv dərs"],
+    "MALIYYE": ["vöen", "iban", "hesab-faktura", "ədv", "müavinət", "ödəniş tapşırığı", "təhsil haqqı"],
+    "HUQUQ": ["məhkəmə", "iddia ərizəsi", "prokurorluq", "notariat"],
+    "ELM": ["konfrans", "qrant", "doktorantura", "dissertasiya", "elmi seminar", "elmi məqalə", "kitabxana"],
+    "BEYNELXALQ": ["mübadilə", "exchange", "erasmus", "xarici tələbə", "dəvət məktubu"],
+    "TESERRUFAT": ["təmir", "satınalma", "avadanlıq", "kommunal"],
+    "REKTORLUQ": ["rektorun qəbulu", "qəbuluna yazıl"]
+  },
+  "boundaries_az": [
+    "Akademik məzuniyyət verilməsi haqqında əmr və ərizələr — TELEBE, əmrdə akademik borc və ya kredit qeyd olunsa belə.",
+    "Akademik məzuniyyət olmadan akademik borcların və kredit borclarının ləğvi haqqında əmrlər — TEDRIS.",
+    "Diplom, arayış, attestat, transkript, qəbul qaydaları barədə sorğular — TELEBE.",
+    "Əməkdaşların ezamiyyəti, işdən azad olunması, ödənişsiz məzuniyyəti — HR."
+  ]
+}

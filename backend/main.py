@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -39,8 +40,22 @@ def add_missing_columns():
                     conn.execute(text(f'ALTER TABLE {table.name} ADD COLUMN {col.name} {col.type.compile(engine.dialect)}'))
 
 
+def backfill_hashes():
+    """Documents stored before duplicate detection get their file hash once."""
+    import hashlib
+
+    from backend.models import Document
+    with SessionLocal() as db:
+        for doc in db.scalars(select(Document).where(Document.file_sha256.is_(None))):
+            p = Path(doc.file_path) if Path(doc.file_path).is_absolute() else ROOT / doc.file_path
+            if p.exists():
+                doc.file_sha256 = hashlib.sha256(p.read_bytes()).hexdigest()
+        db.commit()
+
+
 Base.metadata.create_all(engine)
 add_missing_columns()
+backfill_hashes()
 seed_departments()
 
 app = FastAPI(title="OneSI API")

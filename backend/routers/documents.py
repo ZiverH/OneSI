@@ -1,3 +1,4 @@
+import hashlib
 import json
 import logging
 import mimetypes
@@ -22,7 +23,8 @@ from ai.classifier import classify_document, fast_model
 from ai.files import SUPPORTED, sniff_pdf
 from ai.providers import claude as claude_provider
 from ai.rules import document_text, norm
-from ai.schema import STATUS_RECEIVED, STATUS_REJECTED, STATUS_REVIEW, STATUS_ROUTED, STATUSES
+from ai.schema import (STATUS_CLOSED, STATUS_IN_PROGRESS, STATUS_RECEIVED, STATUS_REJECTED, STATUS_REVIEW,
+                       STATUS_ROUTED, STATUSES)
 from backend.archives import ARCHIVE_EXTS, MAX_FILES, ArchiveError, unpack
 from backend.db import ROOT, SessionLocal, get_db
 from ai.coexec import ROLES, SOURCE_OPERATOR
@@ -107,7 +109,8 @@ def _create_document(db: Session, name: str, data: bytes, actor: str = ACTOR_OPE
         file_path = str(stored.relative_to(ROOT))
     except ValueError:  # UPLOAD_DIR outside the project (absolute path); ROOT / abs_path == abs_path
         file_path = str(stored)
-    doc = Document(file_path=file_path, original_name=name, mime=mime, status=STATUS_RECEIVED, **source)
+    doc = Document(file_path=file_path, original_name=name, mime=mime, status=STATUS_RECEIVED,
+                   file_sha256=hashlib.sha256(data).hexdigest(), **source)
     db.add(doc)
     db.flush()
     _log(db, doc, actor, action, None, STATUS_RECEIVED)
@@ -148,7 +151,43 @@ def _examples(db: Session, path: str, exclude_id: int, limit: int = 3) -> list[d
     return [x[2] for x in scored[:limit]]
 
 
+COPY_FIELDS = ("doc_type", "sender", "doc_number", "doc_date", "subject", "deadline", "amount", "summary_az",
+               "ai_department_id", "ai_reason_az", "confidence", "scoring_json", "raw_ai_json")
+FINAL_STATUSES = (STATUS_ROUTED, STATUS_IN_PROGRESS, STATUS_CLOSED)
+
+
+def _original_of(db: Session, doc: Document) -> Document | None:
+    """An earlier, already analyzed document with exactly the same file content."""
+    if not doc.file_sha256:
+        return None
+    return db.scalars(select(Document).where(
+        Document.file_sha256 == doc.file_sha256, Document.id != doc.id,
+        Document.status != STATUS_RECEIVED, Document.model_used.is_not(None), Document.error.is_(None),
+    ).order_by(Document.id)).first()
+
+
+def _copy_duplicate(db: Session, doc: Document, orig: Document):
+    """Same file again (re-sent letter, forwarded attachment): reuse the analysis, no AI call, no cost."""
+    for f in COPY_FIELDS:
+        setattr(doc, f, getattr(orig, f))
+    doc.department_id = orig.department_id
+    doc.model_used = f"dublikat №{orig.id}"
+    doc.latency_ms, doc.input_tokens, doc.output_tokens, doc.cost_usd = 0, 0, 0, 0.0
+    doc.error = None
+    doc.status = STATUS_ROUTED if orig.status in FINAL_STATUSES else orig.status
+    doc.co_links = [DocumentDepartment(department_id=l.department_id, role=l.role, source=l.source, reason_az=l.reason_az)
+                    for l in orig.co_links]
+    _log(db, doc, ACTOR_AI, "Dublikat aşkarlandı", None,
+         f"№{orig.id} ({orig.original_name}) ilə eyni fayl — təhlil təkrarlanmadı, xərc 0")
+    _log(db, doc, ACTOR_AI, "Status dəyişdi", STATUS_RECEIVED, doc.status)
+    db.commit()
+
+
 def _analyze_and_save(db: Session, doc: Document):
+    orig = _original_of(db, doc) if doc.model_used is None else None  # re-analysis asked for a fresh look
+    if orig:
+        _copy_duplicate(db, doc, orig)
+        return
     departments = _departments(db)
     path = str(ROOT / doc.file_path)
     examples = _examples(db, path, doc.id)

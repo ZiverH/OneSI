@@ -14,6 +14,14 @@ def _get_client() -> anthropic.Anthropic:
     return _client
 
 
+def effort_for(model: str) -> str | None:
+    """CLAUDE_FAST_EFFORT for the fast model, CLAUDE_EFFORT for the main one (low|medium|high). Empty = model default."""
+    fast = (os.getenv("CLAUDE_FAST_MODEL") or "").strip()
+    value = os.getenv("CLAUDE_FAST_EFFORT") if fast and model == fast else os.getenv("CLAUDE_EFFORT")
+    value = (value or "").strip().lower()
+    return value if value in ("low", "medium", "high", "xhigh", "max") else None
+
+
 def model_name() -> str:
     return os.getenv("CLAUDE_MODEL") or "claude-sonnet-5-5"
 
@@ -51,6 +59,9 @@ def call(f: LoadedFile, system, messages_text: list[str], model: str | None = No
     if model in ("claude-sonnet-5-5", "claude-opus-5-5", "claude-opus-5", "claude-fable-5-2", "claude-fable-5-1"):
         kwargs = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
 
+    effort = effort_for(model)
+    if effort:
+        kwargs["output_config"] = {"effort": effort}
     response = _get_client().beta.messages.create(
         model=model,
         max_tokens=4000,

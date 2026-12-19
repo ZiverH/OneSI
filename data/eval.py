@@ -9,6 +9,7 @@ answers, average latency and a department confusion matrix. Per-document results
 data/eval_results_<provider>.csv (gitignored).
 """
 import argparse
+import hashlib
 import csv
 import os
 import random
@@ -43,11 +44,21 @@ def main():
     ap.add_argument("--skip", type=int, default=0,
                     help="skip the first N of the shuffled order (documents already used for tuning)")
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--all", action="store_true", help="every PDF/DOCX under --docs; metrics on the labeled ones only")
+    ap.add_argument("--effort", default=None, help="CLAUDE_EFFORT (with --model: for that single model)")
+    ap.add_argument("--fast-effort", default=None, help="CLAUDE_FAST_EFFORT for the fast model in two-tier mode")
+    ap.add_argument("--estimate", action="store_true", help="print document count and expected cost, no AI calls")
     ap.add_argument("--model", default=None, help="override CLAUDE_MODEL / GEMINI_MODEL, e.g. claude-haiku-5-5")
     ap.add_argument("--seed", type=int, default=42)
     args = ap.parse_args()
     if args.model:
         os.environ["GEMINI_MODEL" if args.provider == "gemini" else "CLAUDE_MODEL"] = args.model
+    if args.effort:
+        os.environ["CLAUDE_EFFORT"] = args.effort
+        if args.model:
+            os.environ["CLAUDE_FAST_EFFORT"] = args.effort
+    if args.fast_effort:
+        os.environ["CLAUDE_FAST_EFFORT"] = args.fast_effort
 
     labels = read_labels(Path(args.labels))
     if not labels:
@@ -59,6 +70,28 @@ def main():
             labels = labels[:args.limit]
     departments = load_departments()
     docs_root = Path(args.docs)
+    if args.all:
+        known = {r["file_name"] for r in labels}
+        extra = sorted(p.relative_to(docs_root).as_posix() for p in docs_root.rglob("*")
+                       if p.suffix.lower() in (".pdf", ".docx") and not p.name.startswith(("~$", "."))
+                       and p.relative_to(docs_root).as_posix() not in known)
+        labels = labels + [{"file_name": f, "true_department_code": "", "true_doc_type": ""} for f in extra]
+
+    # identical files are analyzed once (the app does the same): duplicates reuse the result at zero cost
+    by_hash: dict[str, list[dict]] = {}
+    for row in labels:
+        by_hash.setdefault(hashlib.sha256((docs_root / row["file_name"]).read_bytes()).hexdigest(), []).append(row)
+    unique = [rows[0] for rows in by_hash.values()]
+    print(f"Documents: {len(labels)} ({sum(1 for r in labels if r['true_department_code'])} labeled), "
+          f"unique by content: {len(unique)}, duplicates skipped: {len(labels) - len(unique)}")
+    if args.estimate:
+        from ai.classifier import fast_model
+        fast = fast_model(args.provider)
+        per_fast, per_main, share = 0.0011, 0.015, 0.15
+        cost = len(unique) * (per_fast + share * per_main) if fast else len(unique) * per_main
+        print(f"Expected cost: ≈ ${cost:.2f} ({'two-tier ' + fast + ' → ' + os.getenv('CLAUDE_MODEL', '') if fast else os.getenv('CLAUDE_MODEL', '')}); "
+              f"upper bound if 25% escalate: ${len(unique) * (per_fast + 0.25 * per_main) if fast else cost:.2f}")
+        return
 
     def run(row):
         res = classify_document(str(docs_root / row["file_name"]), departments, provider=args.provider)
@@ -67,12 +100,25 @@ def main():
     started = time.perf_counter()
     results = []
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        for i, (row, res) in enumerate(pool.map(run, labels), 1):
-            results.append((row, res))
+        for i, (row, res) in enumerate(pool.map(run, unique), 1):
+            h = hashlib.sha256((docs_root / row["file_name"]).read_bytes()).hexdigest()
+            for k, same in enumerate(by_hash[h]):
+                results.append((same, res if k == 0 else {**res, "cost_usd": 0.0, "input_tokens": 0, "output_tokens": 0,
+                                                          "usage": {}, "duplicate": True}))
             ok = "✓" if res.get("department_code") == row["true_department_code"] else "✗"
-            print(f"[{i}/{len(labels)}] {ok} {row['true_department_code']:>11} -> {str(res.get('department_code')):<11} "
+            print(f"[{i}/{len(unique)}] {ok} {row['true_department_code']:>11} -> {str(res.get('department_code')):<11} "
                   f"{res.get('confidence', 0):.2f} {res['latency_ms']}ms  {row['file_name'][:70]}")
 
+    all_results = results
+    results = [(row, r) for row, r in all_results if row["true_department_code"]]  # metrics: labeled only
+    unlabeled = [r for row, r in all_results if not row["true_department_code"]]
+    if unlabeled:
+        print(f"\nUnlabeled documents: {len(unlabeled)} — status: {dict(Counter(r['status'] for r in unlabeled))}")
+        print(f"  departments: {dict(Counter(r.get('department_code') or '—' for r in unlabeled).most_common())}")
+    print("All documents by status:", dict(Counter(r["status"] for _, r in all_results)))
+    two = sum(1 for _, r in all_results if r.get("first_pass"))
+    if two:
+        print(f"Re-read by the strong model:  {pct(two, len(all_results))}")
     n = len(results)
     dept_ok = sum(r["department_code"] == row["true_department_code"] for row, r in results)
     type_ok = sum(r["doc_type"] == row.get("true_doc_type") for row, r in results if row.get("true_doc_type"))
@@ -101,11 +147,12 @@ def main():
     print(f"AI errors:                    {errors}")
     print(f"Avg latency:                  {sum(lat) / len(lat) / 1000:.1f}s" if lat else "Avg latency: —")
     print(f"Wall time:                    {time.perf_counter() - started:.0f}s")
-    costs = [r["cost_usd"] for _, r in results if r.get("cost_usd") is not None]
+    results_for_cost = all_results
+    costs = [r["cost_usd"] for _, r in results_for_cost if r.get("cost_usd") is not None]
     if costs:
-        tin = sum(r.get("input_tokens") or 0 for _, r in results)
-        tout = sum(r.get("output_tokens") or 0 for _, r in results)
-        cached = sum((r.get("usage") or {}).get("cache_read_input_tokens", 0) for _, r in results)
+        tin = sum(r.get("input_tokens") or 0 for _, r in results_for_cost)
+        tout = sum(r.get("output_tokens") or 0 for _, r in results_for_cost)
+        cached = sum((r.get("usage") or {}).get("cache_read_input_tokens", 0) for _, r in results_for_cost)
         print(f"Tokens in / out (cached):     {tin} / {tout} ({cached})")
         print(f"Cost:                         ${sum(costs):.4f} total, {sum(costs) / len(costs) * 100:.3f}¢ per document, "
               f"≈ ${sum(costs) / len(costs) * 1000:.2f} per 1000")
@@ -126,7 +173,7 @@ def main():
                     "confidence", "status", "latency_ms", "model_used", "error", "reason_az",
                     "llm_confidence", "alt_department_code", "alt_confidence", "rule_department_code", "review_reasons",
                     "input_tokens", "output_tokens", "cost_usd"])
-        for row, r in results:
+        for row, r in all_results:
             s = r.get("scoring") or {}
             w.writerow([row["file_name"], row["true_department_code"], r["department_code"], row.get("true_doc_type"),
                         r["doc_type"], r["confidence"], r["status"], r["latency_ms"], r["model_used"], r.get("error"),

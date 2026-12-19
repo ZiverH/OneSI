@@ -48,6 +48,7 @@ class Document(Base):
     input_tokens: Mapped[Optional[int]] = mapped_column(Integer)
     output_tokens: Mapped[Optional[int]] = mapped_column(Integer)
     cost_usd: Mapped[Optional[float]] = mapped_column(Float)
+    file_sha256: Mapped[Optional[str]] = mapped_column(String(64), index=True)  # same content = duplicate
     error: Mapped[Optional[str]] = mapped_column(Text)
     raw_ai_json: Mapped[Optional[str]] = mapped_column(Text)
     scoring_json: Mapped[Optional[str]] = mapped_column(Text)  # confidence breakdown (ai.scoring)

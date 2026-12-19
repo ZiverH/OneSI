@@ -1,4 +1,5 @@
 import { dash, fmtDate, fmtAmount } from '../format.js'
+import CoDepartments from './CoDepartments.jsx'
 import { Confidence, Field, OverdueBadge, StatusBadge } from './ui.jsx'
 
 export default function DocumentFields({ doc, showStatus = true }) {
@@ -14,8 +15,11 @@ export default function DocumentFields({ doc, showStatus = true }) {
         </div>
       )}
       <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-        <Field label="Şöbə">
+        <Field label="Əsas icraçı">
           <span className="font-medium">{dash(doc.department?.name_az)}</span>
+        </Field>
+        <Field label="Həmicraçılar">
+          <CoDepartments items={doc.co_departments} empty="yoxdur" />
         </Field>
         <Field label="Sənədin növü">{dash(doc.doc_type)}</Field>
         <Field label="Göndərən">{dash(doc.sender)}</Field>

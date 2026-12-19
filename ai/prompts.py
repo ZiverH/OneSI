@@ -23,6 +23,12 @@ Qaydalar:
 - `department_code_alt` — ikinci ən uyğun şöbənin kodu (yoxdursa null), `confidence_alt` — onun ehtimalı.
   `confidence` + `confidence_alt` 1.0-dan çox olmamalıdır.
 - `readable` — sənədin mətni aydın oxunursa true; bulanıq, kəsik və ya oxunmaz skandırsa false.
+- `department_code` — əsas icraçı: sənədə görə cavabdeh olan BİR şöbə.
+- `co_departments` — əsas icraçıdan başqa sənədlə nəsə etməli olan şöbələr (yoxdursa boş siyahı []).
+  Hər biri: {{"code": şöbə kodu, "role": "icra üçün" və ya "məlumat üçün", "reason_az": 1 cümlə}}.
+  "icra üçün" — şöbə də iş görməlidir (məsələn, ezamiyyə əmrində ödənişi Maliyyə edir);
+  "məlumat üçün" — yalnız xəbərdar olmalıdır. Sənəddə adı çəkilən icraçı bölmələri mütləq daxil et.
+  Ehtimala görə şöbə əlavə etmə: yalnız sənəddən aydın görünəndə.
 
 Şöbələr (marşrutlaşdırma qaydaları):
 {departments}
@@ -30,7 +36,7 @@ Qaydalar:
 Cavabı YALNIZ JSON obyekti kimi qaytar, bu sahələrlə:
 {{"doc_type": ..., "sender": ..., "doc_number": ..., "doc_date": ..., "subject": ...,
 "deadline": ..., "amount": ..., "department_code": ..., "reason_az": ..., "summary_az": ..., "confidence": ...,
-"department_code_alt": ..., "confidence_alt": ..., "readable": ...}}
+"department_code_alt": ..., "confidence_alt": ..., "readable": ..., "co_departments": [...]}}
 """
 
 USER_INSTRUCTION = "Bu daxil olan sənədi təhlil et və JSON qaytar."

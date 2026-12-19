@@ -118,7 +118,17 @@ export default function Documents() {
                   <td className="max-w-[20rem] truncate px-4 py-3" title={d.subject || ''}>
                     {dash(d.subject || d.original_name)}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3">{dash(d.department?.name_az)}</td>
+                  <td className="whitespace-nowrap px-4 py-3">
+                    {dash(d.department?.name_az)}
+                    {d.co_departments?.length > 0 && (
+                      <span
+                        className="ml-1.5 rounded-full bg-blue-50 px-1.5 py-0.5 text-xs font-medium text-blue-700"
+                        title={'Həmicraçılar: ' + d.co_departments.map((c) => `${c.name_az} (${c.role})`).join(', ')}
+                      >
+                        +{d.co_departments.length}
+                      </span>
+                    )}
+                  </td>
                   <td className={`whitespace-nowrap px-4 py-3 ${d.overdue ? 'font-medium text-red-600' : ''}`}>{fmtDate(d.deadline)}</td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1">

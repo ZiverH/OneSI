@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from ai.schema import STATUS_REVIEW, STATUSES
 from backend.db import get_db
-from backend.models import Department, Document
+from backend.models import Department, Document, DocumentDepartment
 from backend.serializers import is_overdue
 
 router = APIRouter()
@@ -22,6 +22,10 @@ def stats(db: Session = Depends(get_db)):
     for d in docs:
         if d.department_id:
             counts[d.department_id] = counts.get(d.department_id, 0) + 1
+    co_counts: dict[int, int] = {}
+    for link in db.scalars(select(DocumentDepartment)):
+        co_counts[link.department_id] = co_counts.get(link.department_id, 0) + 1
+    multi = len({link.document_id for link in db.scalars(select(DocumentDepartment))})
     confs = [d.confidence for d in docs if d.confidence is not None]
     return {
         "total": total,
@@ -29,7 +33,9 @@ def stats(db: Session = Depends(get_db)):
         "avg_confidence": round(sum(confs) / len(confs), 3) if confs else None,
         "review_share": round(by_status.get(STATUS_REVIEW, 0) / total, 3) if total else 0,
         "by_status": by_status,
+        "multi_department": multi,
         "by_department": [
-            {"id": dp.id, "code": dp.code, "name_az": dp.name_az, "count": counts.get(dp.id, 0)} for dp in depts
+            {"id": dp.id, "code": dp.code, "name_az": dp.name_az, "count": counts.get(dp.id, 0),
+             "co_count": co_counts.get(dp.id, 0)} for dp in depts
         ],
     }

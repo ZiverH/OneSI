@@ -1,21 +1,143 @@
-﻿{
+{
   "_comment": "Deterministic keyword rules: a second opinion next to the AI. Phrases are matched case-insensitively in the document text. A department wins when it has at least min_hits phrases and more than any other department. Edit freely, then check with: python data/rules_eval.py",
   "min_hits": 1,
   "keywords": {
-    "HR": ["işdən azad", "vəzifədən azad", "ödənişsiz məzuniyyət", "əmək məzuniyyəti", "ezamiyyə", "ezam olun", "işə qəbul", "işə bərpa", "əmək müqaviləsi", "ştat vahidi", "kadr"],
-    "TELEBE": ["diplom", "arayış", "attestat", "transkript", "yataqxana", "təqaüd", "tələbə bileti", "köçürülmə"],
-    "TEDRIS": ["akademik məzuniyyət", "təcrübə keçmə", "akademik borc", "kredit borc", "kreditin tanınması", "kreditlərin tanınması", "ekvivalent", "dərs cədvəl", "tədris planı", "interaktiv dərs"],
-    "MALIYYE": ["vöen", "iban", "hesab-faktura", "ədv", "müavinət", "ödəniş tapşırığı", "təhsil haqqı"],
-    "HUQUQ": ["məhkəmə", "iddia ərizəsi", "prokurorluq", "notariat"],
-    "ELM": ["konfrans", "qrant", "doktorantura", "dissertasiya", "elmi seminar", "elmi məqalə", "kitabxana"],
-    "BEYNELXALQ": ["mübadilə", "exchange", "erasmus", "xarici tələbə", "dəvət məktubu"],
-    "TESERRUFAT": ["təmir", "satınalma", "avadanlıq", "kommunal"],
-    "REKTORLUQ": ["rektorun qəbulu", "qəbuluna yazıl"]
+    "HR": [
+      "işdən azad",
+      "vəzifədən azad",
+      "ödənişsiz məzuniyyət",
+      "əmək məzuniyyəti",
+      "ezamiyyə",
+      "ezam olun",
+      "işə qəbul",
+      "işə bərpa",
+      "əmək müqaviləsi",
+      "ştat vahidi",
+      "kadr"
+    ],
+    "TELEBE": [
+      "diplom",
+      "arayış",
+      "attestat",
+      "transkript",
+      "yataqxana",
+      "təqaüd",
+      "tələbə bileti",
+      "köçürülmə"
+    ],
+    "TEDRIS": [
+      "akademik məzuniyyət",
+      "təcrübə keçmə",
+      "akademik borc",
+      "kredit borc",
+      "kreditin tanınması",
+      "kreditlərin tanınması",
+      "ekvivalent",
+      "dərs cədvəl",
+      "tədris planı",
+      "interaktiv dərs"
+    ],
+    "MALIYYE": [
+      "vöen",
+      "iban",
+      "hesab-faktura",
+      "ədv",
+      "müavinət",
+      "ödəniş tapşırığı",
+      "təhsil haqqı"
+    ],
+    "HUQUQ": [
+      "məhkəmə",
+      "iddia ərizəsi",
+      "prokurorluq",
+      "notariat"
+    ],
+    "ELM": [
+      "konfrans",
+      "qrant",
+      "doktorantura",
+      "dissertasiya",
+      "elmi seminar",
+      "elmi məqalə",
+      "kitabxana"
+    ],
+    "BEYNELXALQ": [
+      "mübadilə",
+      "exchange",
+      "erasmus",
+      "xarici tələbə",
+      "dəvət məktubu"
+    ],
+    "TESERRUFAT": [
+      "təmir",
+      "satınalma",
+      "avadanlıq",
+      "kommunal"
+    ],
+    "REKTORLUQ": [
+      "rektorun qəbulu",
+      "qəbuluna yazıl"
+    ]
   },
   "boundaries_az": [
     "Akademik məzuniyyət (əmrlər və ərizələr), akademik və kredit borclarının ləğvi, kreditlərin tanınması — TEDRIS.",
     "Tələbənin akademik məzuniyyəti İnsan resurslarına aid deyil: HR yalnız əməkdaşların (işçilərin) məzuniyyəti ilə məşğuldur.",
     "Diplom, arayış, attestat, transkript, qəbul qaydaları barədə sorğular — TELEBE.",
     "Əməkdaşların ezamiyyəti, işdən azad olunması, ödənişsiz məzuniyyəti — HR."
-  ]
+  ],
+  "assignment_triggers": [
+    "irəli gələn",
+    "həll etsin",
+    "icra etsin",
+    "təmin etsin",
+    "həvalə edilsin",
+    "icrasını",
+    "icrası tapşırılsın"
+  ],
+  "unit_aliases": {
+    "MALIYYE": [
+      "maliyyə və təminat",
+      "maliyyə şöbəsi",
+      "maliyyə departamenti",
+      "mühasibatlıq",
+      "mühasibat"
+    ],
+    "HR": [
+      "insan resursları",
+      "kadrlar şöbəsi",
+      "kadr şöbəsi"
+    ],
+    "TEDRIS": [
+      "tədrisin təşkili",
+      "tədris şöbəsi",
+      "tədris-metodiki"
+    ],
+    "TELEBE": [
+      "tələbə işləri",
+      "tələbələrlə iş"
+    ],
+    "BEYNELXALQ": [
+      "beynəlxalq əlaqələr",
+      "beynəlxalq münasibətlər şöbəsi"
+    ],
+    "ELM": [
+      "elm şöbəsi",
+      "elmi tədqiqatlar",
+      "elm və innovasiya"
+    ],
+    "HUQUQ": [
+      "hüquq şöbəsi",
+      "hüquq departamenti",
+      "hüquqşünas"
+    ],
+    "TESERRUFAT": [
+      "təsərrüfat",
+      "təminat şöbəsi"
+    ],
+    "REKTORLUQ": [
+      "rektorluq",
+      "rektor aparatı"
+    ]
+  },
+  "_comment_assignment": "Həmicraçılar: sənəddə 'X, Y bu əmrdən irəli gələn məsələləri həll etsin' kimi tapşırıq cümləsində adı çəkilən bölmələr. unit_aliases — bölmə adlarının variantları (kiçik hərflə)."
 }

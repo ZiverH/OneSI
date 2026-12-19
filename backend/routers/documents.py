@@ -15,7 +15,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ai.classifier import classify_document
@@ -25,7 +25,8 @@ from ai.rules import document_text, norm
 from ai.schema import STATUS_RECEIVED, STATUS_REVIEW, STATUS_ROUTED, STATUSES
 from backend.archives import ARCHIVE_EXTS, MAX_FILES, ArchiveError, unpack
 from backend.db import ROOT, SessionLocal, get_db
-from backend.models import Correction, Department, Document, History
+from ai.coexec import ROLES, SOURCE_OPERATOR
+from backend.models import Correction, Department, Document, DocumentDepartment, History
 from backend.serializers import dept_full, document_out, history_out, is_overdue
 
 log = logging.getLogger("onesi")
@@ -54,9 +55,15 @@ def _queue(doc_id: int) -> bool:
     return True
 
 
+class CoDeptIn(BaseModel):
+    department_id: int
+    role: str = "icra üçün"
+
+
 class ReviewIn(BaseModel):
     department_id: int
     comment: Optional[str] = None
+    co_departments: Optional[list[CoDeptIn]] = None  # None = keep as is; [] = remove all
 
 
 class StatusIn(BaseModel):
@@ -264,6 +271,30 @@ def batch_cancel(batch_id: str):
     return {"ok": True}
 
 
+def _co_text(doc: Document) -> str:
+    return ", ".join(f"{l.department.name_az} ({l.role})" for l in doc.co_links if l.department) or "yoxdur"
+
+
+def _set_co_departments(db: Session, doc: Document, items: list[tuple], keep_operator: bool, actor: str = ACTOR_AI):
+    """items: (department_id, role, source, reason). Replaces the links; logs the change to history."""
+    before = _co_text(doc)
+    kept = [l for l in doc.co_links if keep_operator and l.source == SOURCE_OPERATOR]
+    taken = {l.department_id for l in kept} | {doc.department_id}
+    doc.co_links = kept
+    for dept_id, role, source, reason in items:
+        if dept_id in taken:
+            continue
+        taken.add(dept_id)
+        doc.co_links.append(DocumentDepartment(department_id=dept_id, role=role if role in ROLES else ROLES[1],
+                                               source=source, reason_az=reason))
+    db.flush()
+    for l in doc.co_links:
+        db.refresh(l, ["department"])
+    after = _co_text(doc)
+    if after != before:
+        _log(db, doc, actor, "Həmicraçılar", before if before != "yoxdur" else None, after)
+
+
 def _apply_result(db: Session, doc: Document, res: dict, by_code: dict):
     dept_id = by_code.get(res.get("department_code"))
     doc.doc_type = res.get("doc_type")
@@ -284,6 +315,10 @@ def _apply_result(db: Session, doc: Document, res: dict, by_code: dict):
     doc.raw_ai_json = res.get("raw_ai_json")
     doc.scoring_json = json.dumps(res["scoring"], ensure_ascii=False) if res.get("scoring") else None
     doc.status = res["status"]
+    _set_co_departments(db, doc, [
+        (by_code[c["code"]], c["role"], c["source"], c.get("reason_az"))
+        for c in res.get("co_departments") or [] if c.get("code") in by_code and by_code[c["code"]] != dept_id
+    ], keep_operator=True)
 
     code = res.get("department_code") or "—"
     _log(db, doc, ACTOR_AI, "Süni intellekt təhlili", None,
@@ -304,8 +339,9 @@ def list_documents(status: Optional[str] = None, department_id: Optional[int] = 
         q = q.where(Document.id.in_(id_list))
     if status:
         q = q.where(Document.status == status)
-    if department_id:
-        q = q.where(Document.department_id == department_id)
+    if department_id:  # the department's own documents: main executor or co-executor
+        q = q.where(or_(Document.department_id == department_id, Document.id.in_(
+            select(DocumentDepartment.document_id).where(DocumentDepartment.department_id == department_id))))
     docs = list(db.scalars(q))
     if overdue:
         docs = [d for d in docs if is_overdue(d)]
@@ -352,6 +388,13 @@ def review(doc_id: int, body: ReviewIn, db: Session = Depends(get_db)):
     if body.comment:
         _log(db, doc, ACTOR_OPERATOR, "Şərh", None, body.comment)
     doc.department_id = new_dept.id
+    if body.co_departments is not None:
+        _set_co_departments(db, doc, [(c.department_id, c.role, SOURCE_OPERATOR, None) for c in body.co_departments
+                                      if db.get(Department, c.department_id)], keep_operator=False, actor=ACTOR_OPERATOR)
+    else:
+        stale = [l for l in doc.co_links if l.department_id == new_dept.id]  # new main can't also be a co-executor
+        for l in stale:
+            doc.co_links.remove(l)
     if doc.status != STATUS_ROUTED:
         _log(db, doc, ACTOR_OPERATOR, "Status dəyişdi", doc.status, STATUS_ROUTED)
         doc.status = STATUS_ROUTED

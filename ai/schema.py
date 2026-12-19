@@ -15,6 +15,12 @@ STATUS_CLOSED = "Bağlandı"
 STATUSES = [STATUS_RECEIVED, STATUS_REVIEW, STATUS_ROUTED, STATUS_IN_PROGRESS, STATUS_CLOSED]
 
 
+class CoDepartment(BaseModel):
+    code: str
+    role: str = "məlumat üçün"  # "icra üçün" | "məlumat üçün"
+    reason_az: str = ""
+
+
 class DocAnalysis(BaseModel):
     doc_type: DocType
     sender: Optional[str] = None
@@ -30,3 +36,4 @@ class DocAnalysis(BaseModel):
     department_code_alt: Optional[str] = None
     confidence_alt: float = 0.0
     readable: bool = True
+    co_departments: list[CoDepartment] = Field(default_factory=list)

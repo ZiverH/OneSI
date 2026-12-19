@@ -57,8 +57,12 @@ export const api = {
   batchStart: (batchId) => request(`/documents/batch/${batchId}/start`, { method: 'POST' }),
   batchCancel: (batchId) => request(`/documents/batch/${batchId}`, { method: 'DELETE' }),
   analyze: (id) => request(`/documents/${id}/analyze`, { method: 'POST' }),
-  review: (id, department_id, comment) =>
-    postJson(`/documents/${id}/review`, { department_id: Number(department_id), comment: comment || null }),
+  review: (id, department_id, comment, co_departments) =>
+    postJson(`/documents/${id}/review`, {
+      department_id: Number(department_id),
+      comment: comment || null,
+      ...(co_departments ? { co_departments } : {}),
+    }),
   setStatus: (id, status) => postJson(`/documents/${id}/status`, { status }),
   stats: () => request('/stats'),
   mailStatus: () => request('/mail/status'),

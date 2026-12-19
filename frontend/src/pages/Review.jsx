@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api.js'
 import { dash, fmtDateTime } from '../format.js'
+import CoDepartments from '../components/CoDepartments.jsx'
 import ReviewForm from '../components/ReviewForm.jsx'
 import { Card, Confidence, ErrorBox, Loading, PageHeader } from '../components/ui.jsx'
 
@@ -59,6 +60,11 @@ export default function Review({ onChange }) {
                 <div className="text-right">
                   <p className="text-xs text-slate-400">Sİ təklifi</p>
                   <p className="text-sm font-medium text-slate-800">{dash(d.ai_department?.name_az)}</p>
+                  {d.co_departments?.length > 0 && (
+                    <div className="mt-1">
+                      <CoDepartments items={d.co_departments} />
+                    </div>
+                  )}
                   <div className="mt-1 flex justify-end">
                     <Confidence value={d.confidence} />
                   </div>

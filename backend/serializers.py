@@ -52,6 +52,10 @@ def document_out(doc: Document) -> dict:
         "overdue": is_overdue(doc),
         "scoring": _json(doc.scoring_json),
         "source": doc.source or "Yükləmə",
+        "co_departments": [
+            {**dept_short(l.department), "role": l.role, "source": l.source, "reason_az": l.reason_az}
+            for l in doc.co_links if l.department
+        ],
         "source_from": doc.source_from,
     }
 

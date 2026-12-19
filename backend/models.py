@@ -57,6 +57,25 @@ class Document(Base):
     history: Mapped[list["History"]] = relationship(
         back_populates="document", order_by="History.at", cascade="all, delete-orphan"
     )
+    co_links: Mapped[list["DocumentDepartment"]] = relationship(
+        back_populates="document", order_by="DocumentDepartment.id", cascade="all, delete-orphan"
+    )
+
+
+class DocumentDepartment(Base):
+    """Co-executor: another department that also gets the document (the main one is documents.department_id)."""
+    __tablename__ = "document_departments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("documents.id"), index=True)
+    department_id: Mapped[int] = mapped_column(ForeignKey("departments.id"), index=True)
+    role: Mapped[str] = mapped_column(String(30))  # "icra üçün" | "məlumat üçün"
+    source: Mapped[str] = mapped_column(String(20))  # "mətn" | "Sİ" | "operator"
+    reason_az: Mapped[Optional[str]] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+    document: Mapped["Document"] = relationship(back_populates="co_links")
+    department: Mapped[Department] = relationship()
 
 
 class History(Base):

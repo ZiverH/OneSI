@@ -5,7 +5,7 @@ RULE_BONUS = float(os.getenv("RULE_BONUS", "0.10"))  # when rules independently 
 MIN_MARGIN = float(os.getenv("MIN_MARGIN", "0.20"))  # top-1 minus top-2 below this -> manual review
 
 
-def combine(result: dict, rule: dict, threshold: float, names: dict[str, str]) -> dict:
+def combine(result: dict, rule: dict, threshold: float, names: dict[str, str], co_codes: set | None = None) -> dict:
     """Mutates result: sets confidence (final), status and a "scoring" breakdown with reasons in Azerbaijani."""
     from ai.schema import STATUS_REVIEW, STATUS_ROUTED
 
@@ -32,7 +32,10 @@ def combine(result: dict, rule: dict, threshold: float, names: dict[str, str]) -
                       f"({', '.join(hits.get(rule_dept, []))})")
     else:
         notes.append("Açar sözlər üzrə qərar yoxdur")
-    if alt and llm - alt_conf < MIN_MARGIN:
+    co_codes = co_codes or set()
+    if alt and alt in co_codes and llm - alt_conf < MIN_MARGIN:
+        notes.append(f"İkinci variant ({names.get(alt, alt)}) sənəddə həmicraçı kimi göstərilib — o da sənədi alacaq")
+    elif alt and llm - alt_conf < MIN_MARGIN:
         review.append(f"Sİ iki şöbə arasında tərəddüd edir: {names.get(code, code)} {round(llm * 100)}% / "
                       f"{names.get(alt, alt)} {round(alt_conf * 100)}%")
     if not readable:

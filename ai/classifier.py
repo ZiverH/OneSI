@@ -9,6 +9,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from pydantic import ValidationError
 
+from ai import coexec
 from ai.files import load_file
 from ai.prompts import RETRY_INSTRUCTION, USER_INSTRUCTION, build_system_prompt
 from ai.rules import document_text, load_rules, match
@@ -100,8 +101,12 @@ def classify_document(file_path: str, departments: list[dict], provider: str | N
         result["confidence"] = 0.0
 
     result["confidence_alt"] = max(0.0, min(1.0, result.get("confidence_alt") or 0.0))
-    rule = match(document_text(file_path), rules)
-    combine(result, rule, threshold, {d["code"]: d["name_az"] for d in departments})
+    text = document_text(file_path)
+    rule = match(text, rules)
+    result["co_departments"] = coexec.merge(result["department_code"], coexec.from_text(text, rules),
+                                            result.get("co_departments") or [], codes)
+    combine(result, rule, threshold, {d["code"]: d["name_az"] for d in departments},
+            co_codes={c["code"] for c in result["co_departments"] if c["source"] == coexec.SOURCE_TEXT})
 
     latency_ms = int((time.perf_counter() - started) * 1000)
     result.update({

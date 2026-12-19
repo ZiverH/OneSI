@@ -1,0 +1,11 @@
+[
+  {"id": 1, "code": "REKTORLUQ", "name_az": "Rektorluq", "description_az": "Nazirlik və hökumət məktubları, strateji məsələlər, rəhbərlik səviyyəsində dəvətlər", "responsible_name": "", "responsible_contact": ""},
+  {"id": 2, "code": "TEDRIS", "name_az": "Tədris şöbəsi", "description_az": "Tədris prosesi, dərs cədvəli, imtahanlar, tədris planları, kreditlərin tanınması, akademik borclar, interaktiv dərslər", "responsible_name": "", "responsible_contact": ""},
+  {"id": 3, "code": "TELEBE", "name_az": "Tələbə işləri", "description_az": "Tələbə ərizələri, arayışlar, yataqxana, təqaüdlər, akademik məzuniyyət", "responsible_name": "", "responsible_contact": ""},
+  {"id": 4, "code": "MALIYYE", "name_az": "Maliyyə şöbəsi", "description_az": "Hesab-fakturalar, təhsil haqqı ödənişi, büdcə, ödəniş sənədləri, müavinətlər və kompensasiyalar", "responsible_name": "", "responsible_contact": ""},
+  {"id": 5, "code": "HR", "name_az": "İnsan resursları", "description_az": "İşə qəbul, işdən azad olunma, məzuniyyətlər (o cümlədən ödənişsiz), ezamiyyələr, kadr əmrləri", "responsible_name": "", "responsible_contact": ""},
+  {"id": 6, "code": "HUQUQ", "name_az": "Hüquq şöbəsi", "description_az": "Müqavilələr, iddialar, məhkəmə sənədləri", "responsible_name": "", "responsible_contact": ""},
+  {"id": 7, "code": "ELM", "name_az": "Elm şöbəsi", "description_az": "Elmi layihələr, qrantlar, konfranslar, nəşrlər", "responsible_name": "", "responsible_contact": ""},
+  {"id": 8, "code": "BEYNELXALQ", "name_az": "Beynəlxalq əlaqələr", "description_az": "Xarici universitetlər, mübadilə, beynəlxalq proqramlar", "responsible_name": "", "responsible_contact": ""},
+  {"id": 9, "code": "TESERRUFAT", "name_az": "Təsərrüfat şöbəsi", "description_az": "Təmir, satınalmalar, avadanlıq, binalar", "responsible_name": "", "responsible_contact": ""}
+]

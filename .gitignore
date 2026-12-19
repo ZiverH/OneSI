@@ -1,0 +1,17 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+venv/
+uploads/*
+!uploads/.gitkeep
+*.db
+*.sqlite3
+node_modules/
+frontend/dist/
+.DS_Store
+.idea/
+.vscode/
+data/eval_results*.csv
+# real university documents with personal data: never commit
+data/raw/

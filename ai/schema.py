@@ -35,7 +35,7 @@ class DocAnalysis(BaseModel):
     summary_az: str
     confidence: float = Field(description="0.0 - 1.0")
     department_code_alt: Optional[str] = None
-    confidence_alt: float = 0.0
+    confidence_alt: Optional[float] = 0.0  # models sometimes send null when there is no runner-up
     readable: bool = True
     relevant: bool = True
     co_departments: list[CoDepartment] = Field(default_factory=list)

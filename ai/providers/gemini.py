@@ -28,6 +28,7 @@ def call(f: LoadedFile, system: str, messages_text: list[str]) -> tuple[str, str
     if f.kind in ("pdf", "image"):
         parts.append(types.Part.from_bytes(data=f.data, mime_type=f.mime))
     else:
+        parts.extend(types.Part.from_bytes(data=data, mime_type=mime) for data, mime in f.images)
         parts.append(f"<document>\n{f.text}\n</document>")
     parts.extend(messages_text)
 

@@ -2,7 +2,7 @@ import os
 
 import anthropic
 
-from ai.files import LoadedFile
+from ai.files import LoadedFile, b64
 
 _client = None
 
@@ -18,17 +18,23 @@ def model_name() -> str:
     return os.getenv("CLAUDE_MODEL") or "claude-sonnet-5-5"
 
 
-def _file_block(f: LoadedFile) -> dict:
+def _image_block(data: bytes, mime: str) -> dict:
+    return {"type": "image", "source": {"type": "base64", "media_type": mime, "data": b64(data)}}
+
+
+def _file_blocks(f: LoadedFile) -> list[dict]:
     if f.kind == "pdf":
-        return {"type": "document", "source": {"type": "base64", "media_type": f.mime, "data": f.b64}}
+        return [{"type": "document", "source": {"type": "base64", "media_type": f.mime, "data": f.b64}}]
     if f.kind == "image":
-        return {"type": "image", "source": {"type": "base64", "media_type": f.mime, "data": f.b64}}
-    return {"type": "text", "text": f"<document>\n{f.text}\n</document>"}
+        return [_image_block(f.data, f.mime)]
+    blocks = [_image_block(data, mime) for data, mime in f.images]
+    blocks.append({"type": "text", "text": f"<document>\n{f.text}\n</document>"})
+    return blocks
 
 
 def call(f: LoadedFile, system: str, messages_text: list[str]) -> tuple[str, str]:
     """Returns (raw_text, model_used). messages_text[0] goes with the file; the rest are retry hints."""
-    content = [_file_block(f), {"type": "text", "text": messages_text[0]}]
+    content = [*_file_blocks(f), {"type": "text", "text": messages_text[0]}]
     messages = [{"role": "user", "content": content}]
     for extra in messages_text[1:]:
         messages[0]["content"].append({"type": "text", "text": extra})

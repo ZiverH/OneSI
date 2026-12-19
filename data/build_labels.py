@@ -11,6 +11,8 @@ Outputs (all under data/raw/, gitignored because they contain real names):
 
 Run:  python data/build_labels.py
 Re-run after filling executors.csv to regenerate labels.csv (existing mappings are kept).
+Rows with key "mövzu:<text>" are topic rules: documents whose path/topic/short content contains <text>
+get that department regardless of executor (e.g. "mövzu:akademik məzuniyyət,TELEBE").
 """
 import csv
 import re
@@ -161,6 +163,15 @@ def main():
 
     exec_path = RAW / "executors.csv"
     mapping = load_mapping(exec_path)
+    # "mövzu:<text>" rules override the executor: matched in file path, topic or short content
+    topic_rules = {k[len("mövzu:"):].lower(): v for k, v in mapping.items() if k.startswith("mövzu:")}
+    for r in rows:
+        haystack = f"{r['file_name']} {r['topic']} {r['short_content']}".lower()
+        for needle in topic_rules:
+            if needle in haystack:
+                r["key"] = f"mövzu:{needle}"
+                break
+    mapping.update({f"mövzu:{k}": v for k, v in topic_rules.items()})
     counts = Counter(r["key"] for r in rows)
     samples = defaultdict(list)
     for r in rows:
@@ -172,6 +183,9 @@ def main():
         w.writerow(["key", "count", "sample_topics", "department_code"])
         for key, n in counts.most_common():
             w.writerow([key, n, " || ".join(samples[key]), mapping.get(key, "")])
+        for needle, code in topic_rules.items():
+            if f"mövzu:{needle}" not in counts:
+                w.writerow([f"mövzu:{needle}", 0, "", code])
 
     labeled = [r for r in rows if mapping.get(r["key"])]
     with (RAW / "labels.csv").open("w", encoding="utf-8-sig", newline="") as fh:

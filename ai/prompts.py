@@ -35,7 +35,7 @@ Qaydalar:
 
 Şöbələr (marşrutlaşdırma qaydaları):
 {departments}
-{boundaries}{examples}
+{boundaries}
 Cavabı YALNIZ JSON obyekti kimi qaytar, bu sahələrlə:
 {{"doc_type": ..., "sender": ..., "doc_number": ..., "doc_date": ..., "subject": ...,
 "deadline": ..., "amount": ..., "department_code": ..., "reason_az": ..., "summary_az": ..., "confidence": ...,
@@ -51,7 +51,8 @@ RETRY_INSTRUCTION = (
 
 
 def build_system_prompt(departments: list[dict], boundaries: list[str] | None = None,
-                        examples: list[dict] | None = None) -> str:
+                        examples: list[dict] | None = None, parts: bool = False):
+    """parts=True -> [static, examples]: the static part is the same for every document and gets cached."""
     rows = [
         {"code": d["code"], "name_az": d["name_az"], "description_az": d.get("description_az", "")}
         for d in departments
@@ -66,4 +67,5 @@ def build_system_prompt(departments: list[dict], boundaries: list[str] | None = 
                  for x in examples]
         e = ("\nOperatorun əvvəlki düzəlişləri (oxşar sənədlər). Oxşar hallarda bu qərarlara əsaslan:\n"
              + "\n".join(lines) + "\n")
-    return SYSTEM_TEMPLATE.format(departments=json.dumps(rows, ensure_ascii=False, indent=1), boundaries=b, examples=e)
+    static = SYSTEM_TEMPLATE.format(departments=json.dumps(rows, ensure_ascii=False, indent=1), boundaries=b)
+    return [static, e] if parts else static + e

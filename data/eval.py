@@ -43,8 +43,11 @@ def main():
     ap.add_argument("--skip", type=int, default=0,
                     help="skip the first N of the shuffled order (documents already used for tuning)")
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--model", default=None, help="override CLAUDE_MODEL / GEMINI_MODEL, e.g. claude-haiku-5-5")
     ap.add_argument("--seed", type=int, default=42)
     args = ap.parse_args()
+    if args.model:
+        os.environ["GEMINI_MODEL" if args.provider == "gemini" else "CLAUDE_MODEL"] = args.model
 
     labels = read_labels(Path(args.labels))
     if not labels:
@@ -98,6 +101,14 @@ def main():
     print(f"AI errors:                    {errors}")
     print(f"Avg latency:                  {sum(lat) / len(lat) / 1000:.1f}s" if lat else "Avg latency: —")
     print(f"Wall time:                    {time.perf_counter() - started:.0f}s")
+    costs = [r["cost_usd"] for _, r in results if r.get("cost_usd") is not None]
+    if costs:
+        tin = sum(r.get("input_tokens") or 0 for _, r in results)
+        tout = sum(r.get("output_tokens") or 0 for _, r in results)
+        cached = sum((r.get("usage") or {}).get("cache_read_input_tokens", 0) for _, r in results)
+        print(f"Tokens in / out (cached):     {tin} / {tout} ({cached})")
+        print(f"Cost:                         ${sum(costs):.4f} total, {sum(costs) / len(costs) * 100:.3f}¢ per document, "
+              f"≈ ${sum(costs) / len(costs) * 1000:.2f} per 1000")
 
     confusion = defaultdict(Counter)
     for row, r in results:
@@ -108,18 +119,20 @@ def main():
     for t in sorted(confusion):
         print(f"{t[:12]:>12} " + " ".join(f"{confusion[t][c] or '':>8}" for c in cols))
 
-    out = ROOT / "data" / f"eval_results_{args.provider}.csv"
+    out = ROOT / "data" / f"eval_results_{args.provider}{'_' + args.model if args.model else ''}.csv"
     with out.open("w", encoding="utf-8-sig", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["file_name", "true_department_code", "pred_department_code", "true_doc_type", "pred_doc_type",
                     "confidence", "status", "latency_ms", "model_used", "error", "reason_az",
-                    "llm_confidence", "alt_department_code", "alt_confidence", "rule_department_code", "review_reasons"])
+                    "llm_confidence", "alt_department_code", "alt_confidence", "rule_department_code", "review_reasons",
+                    "input_tokens", "output_tokens", "cost_usd"])
         for row, r in results:
             s = r.get("scoring") or {}
             w.writerow([row["file_name"], row["true_department_code"], r["department_code"], row.get("true_doc_type"),
                         r["doc_type"], r["confidence"], r["status"], r["latency_ms"], r["model_used"], r.get("error"),
                         r["reason_az"], s.get("llm"), s.get("alt_code"), s.get("alt"), s.get("rule_code"),
-                        "; ".join(s.get("review_reasons") or [])])
+                        "; ".join(s.get("review_reasons") or []),
+                        r.get("input_tokens"), r.get("output_tokens"), r.get("cost_usd")])
     print(f"\nPer-document results: {out.relative_to(ROOT)}")
 
 

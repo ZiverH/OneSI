@@ -311,6 +311,9 @@ def _apply_result(db: Session, doc: Document, res: dict, by_code: dict):
     doc.confidence = res.get("confidence")
     doc.model_used = res.get("model_used")
     doc.latency_ms = res.get("latency_ms")
+    doc.input_tokens = res.get("input_tokens")
+    doc.output_tokens = res.get("output_tokens")
+    doc.cost_usd = res.get("cost_usd")
     doc.error = res.get("error")
     doc.raw_ai_json = res.get("raw_ai_json")
     doc.scoring_json = json.dumps(res["scoring"], ensure_ascii=False) if res.get("scoring") else None

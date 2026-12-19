@@ -18,6 +18,13 @@ def model_name() -> str:
     return os.getenv("CLAUDE_MODEL") or "claude-sonnet-5-5"
 
 
+def _system_blocks(system) -> list[dict]:
+    parts = [system] if isinstance(system, str) else [p for p in system if p]
+    blocks = [{"type": "text", "text": p} for p in parts]
+    blocks[0]["cache_control"] = {"type": "ephemeral"}  # instructions + departments: identical for every document
+    return blocks
+
+
 def _image_block(data: bytes, mime: str) -> dict:
     return {"type": "image", "source": {"type": "base64", "media_type": mime, "data": b64(data)}}
 
@@ -32,8 +39,8 @@ def _file_blocks(f: LoadedFile) -> list[dict]:
     return blocks
 
 
-def call(f: LoadedFile, system: str, messages_text: list[str]) -> tuple[str, str]:
-    """Returns (raw_text, model_used). messages_text[0] goes with the file; the rest are retry hints."""
+def call(f: LoadedFile, system, messages_text: list[str]) -> tuple[str, str, dict]:
+    """Returns (raw_text, model_used, usage). system: str or [static, dynamic]; the static part is cached. messages_text[0] goes with the file; the rest are retry hints."""
     content = [*_file_blocks(f), {"type": "text", "text": messages_text[0]}]
     messages = [{"role": "user", "content": content}]
     for extra in messages_text[1:]:
@@ -47,11 +54,14 @@ def call(f: LoadedFile, system: str, messages_text: list[str]) -> tuple[str, str
     response = _get_client().beta.messages.create(
         model=model,
         max_tokens=4000,
-        system=system,
+        system=_system_blocks(system),
         messages=messages,
         **kwargs,
     )
     if response.stop_reason == "refusal":
         raise RuntimeError("Model sorğunu rədd etdi (refusal)")
     text = "".join(b.text for b in response.content if b.type == "text")
-    return text, response.model
+    u = response.usage
+    usage = {k: getattr(u, k, 0) or 0 for k in
+             ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")}
+    return text, response.model, usage

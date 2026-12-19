@@ -31,6 +31,7 @@ def stats(db: Session = Depends(get_db)):
         co_counts[link.department_id] = co_counts.get(link.department_id, 0) + 1
     multi = len({link.document_id for link in db.scalars(select(DocumentDepartment)) if link.document_id in active})
     confs = [d.confidence for d in docs if d.confidence is not None]
+    costs = [d.cost_usd for d in all_docs if d.cost_usd is not None]  # junk that reached the AI also cost money
     return {
         "total": total,
         "overdue": sum(1 for d in docs if is_overdue(d)),
@@ -39,6 +40,9 @@ def stats(db: Session = Depends(get_db)):
         "by_status": by_status,
         "rejected": by_status.get(STATUS_REJECTED, 0),
         "multi_department": multi,
+        "cost_total": round(sum(costs), 4) if costs else None,
+        "cost_per_doc": round(sum(costs) / len(costs), 5) if costs else None,
+        "cost_docs": len(costs),
         "by_department": [
             {"id": dp.id, "code": dp.code, "name_az": dp.name_az, "count": counts.get(dp.id, 0),
              "co_count": co_counts.get(dp.id, 0)} for dp in depts

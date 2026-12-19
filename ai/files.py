@@ -1,4 +1,5 @@
 import base64
+import os
 import io
 import zipfile
 from dataclasses import dataclass, field
@@ -35,6 +36,33 @@ def b64(data: bytes) -> str:
 def sniff_pdf(path: Path) -> bool:
     with open(path, "rb") as fh:
         return fh.read(5) == b"%PDF-"
+
+
+AZ_LETTERS = set("abcçdeəfgğhxıijkqlmnoöprsştuüvyzABCÇDEƏFGĞHXIİJKQLMNOÖPRSŞTUÜVYZ")
+MIN_PDF_TEXT = 300
+MAX_PDF_TEXT_PAGES = 30
+
+
+def pdf_text_layer(path: Path) -> str | None:
+    """Text of a born-digital PDF, if it is clean enough to send instead of page images (much cheaper).
+    None for scans and PDFs whose fonts give broken Azerbaijani letters."""
+    if os.getenv("PDF_AS_TEXT", "true").lower() not in ("1", "true", "yes"):
+        return None
+    try:
+        from pypdf import PdfReader
+
+        reader = PdfReader(str(path))
+        if len(reader.pages) > MAX_PDF_TEXT_PAGES:
+            return None
+        text = "\n".join((p.extract_text() or "") for p in reader.pages)
+    except Exception:
+        return None
+    letters = [c for c in text if c.isalpha()]
+    if len(letters) < MIN_PDF_TEXT or sum(c in AZ_LETTERS for c in letters) / len(letters) < 0.9:
+        return None
+    if "ə" not in text and "Ə" not in text:  # Azerbaijani text without schwa: the font mapping is broken
+        return None
+    return text
 
 
 def docx_to_text(path: Path) -> str:
@@ -101,6 +129,9 @@ def load_file(file_path: str) -> LoadedFile:
     if ext not in SUPPORTED:
         raise ValueError(f"Dəstəklənməyən fayl növü: {ext}")
     if ext == ".pdf" or sniff_pdf(path):
+        text = pdf_text_layer(path)
+        if text:
+            return LoadedFile("text", "text/plain", text=text)
         return LoadedFile("pdf", "application/pdf", data=path.read_bytes())
     if ext == ".txt":
         return LoadedFile("text", "text/plain", text=path.read_text(encoding="utf-8", errors="replace"))

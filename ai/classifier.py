@@ -14,6 +14,7 @@ from ai.files import load_file
 from ai.prompts import RETRY_INSTRUCTION, USER_INSTRUCTION, build_system_prompt
 from ai.rules import document_text, load_rules, match
 from ai.precheck import precheck
+from ai.pricing import cost_usd
 from ai.schema import STATUS_REJECTED, STATUS_REVIEW, DocAnalysis
 from ai.scoring import combine
 
@@ -78,6 +79,7 @@ def classify_document(file_path: str, departments: list[dict], provider: str | N
     started = time.perf_counter()
     model = provider
     raw = ""
+    usage: dict = {}
     reason = precheck(file_path)
     if reason:  # fake, empty or broken file: no AI call, no cost
         log.info("rejected before AI %s: %s", Path(file_path).name, reason)
@@ -86,11 +88,14 @@ def classify_document(file_path: str, departments: list[dict], provider: str | N
         mod = _provider_module(provider)
         f = load_file(file_path)
         rules = load_rules()
-        system = build_system_prompt(departments, rules.get("boundaries_az"), examples)
+        system = build_system_prompt(departments, rules.get("boundaries_az"), examples, parts=True)
         prompts = [USER_INSTRUCTION]
         last_error = ""
         for attempt in range(2):
-            raw, model = mod.call(f, system, prompts)
+            out = mod.call(f, system, prompts)
+            raw, model = out[0], out[1]
+            for k, v in (out[2] if len(out) > 2 else {}).items():
+                usage[k] = usage.get(k, 0) + v
             try:
                 analysis = DocAnalysis.model_validate(_extract_json(raw))
                 break
@@ -139,9 +144,14 @@ def classify_document(file_path: str, departments: list[dict], provider: str | N
         "latency_ms": latency_ms,
         "raw_ai_json": raw,
         "error": None,
+        "input_tokens": sum(usage.get(k, 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")) or None,
+        "output_tokens": usage.get("output_tokens"),
+        "cost_usd": cost_usd(model, usage),
+        "usage": usage,
     })
-    log.info("classified %s: %s conf=%.2f model=%s %dms",
-             Path(file_path).name, result["department_code"], result["confidence"], model, latency_ms)
+    log.info("classified %s: %s conf=%.2f model=%s %dms tokens in=%s out=%s cached=%s cost=$%s",
+             Path(file_path).name, result["department_code"], result["confidence"], model, latency_ms,
+             result["input_tokens"], result["output_tokens"], usage.get("cache_read_input_tokens", 0), result["cost_usd"])
     return result
 
 

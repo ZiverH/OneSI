@@ -21,7 +21,9 @@ def model_name() -> str:
     return name
 
 
-def call(f: LoadedFile, system: str, messages_text: list[str]) -> tuple[str, str]:
+def call(f: LoadedFile, system, messages_text: list[str]) -> tuple[str, str, dict]:
+    if not isinstance(system, str):
+        system = "".join(system)
     from google.genai import types
 
     parts = []
@@ -41,4 +43,7 @@ def call(f: LoadedFile, system: str, messages_text: list[str]) -> tuple[str, str
             response_mime_type="application/json",
         ),
     )
-    return response.text or "", model
+    um = getattr(response, "usage_metadata", None)
+    usage = {"input_tokens": getattr(um, "prompt_token_count", 0) or 0,
+             "output_tokens": (getattr(um, "candidates_token_count", 0) or 0) + (getattr(um, "thoughts_token_count", 0) or 0)}
+    return response.text or "", model, usage

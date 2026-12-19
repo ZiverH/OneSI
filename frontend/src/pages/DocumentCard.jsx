@@ -159,6 +159,8 @@ export default function DocumentCard({ onChange }) {
             <p className="mt-4 text-xs text-slate-400">
               Model: {doc.model_used || '—'}
               {doc.latency_ms != null && ` · ${(doc.latency_ms / 1000).toFixed(1)} san`}
+              {doc.input_tokens != null && ` · ${doc.input_tokens + (doc.output_tokens || 0)} token`}
+              {doc.cost_usd != null && ` · xərc ${(doc.cost_usd * 100).toFixed(2)}¢`}
             </p>
           </Card>
 

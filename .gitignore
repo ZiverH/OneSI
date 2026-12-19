@@ -17,3 +17,4 @@ data/eval_results*.csv
 # real university documents with personal data: never commit
 data/raw/
 demo/
+data/eval_*.log

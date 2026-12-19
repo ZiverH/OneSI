@@ -1,47 +1,47 @@
-# Отделы и ответственные
+# Şöbələr və məsul şəxslər
 
-Схема составлена по реальным карточкам документооборота БДУ (`data/raw`, 239 документов): кому документ уходил с резолюцией «İcra üçün».
-Связь «человек → отдел» — наше предположение по темам документов, кроме TELEBE (решение команды). Должности людей не проверены — уточнить у организаторов.
+Sxem BDU-nun real sənəd dövriyyəsi kartları əsasında tərtib edilib (`data/raw`, 239 sənəd): sənədin «İcra üçün» dərkənarı ilə kimə göndərildiyi.
+«Şəxs → şöbə» əlaqəsi sənədlərin mövzusuna görə bizim ehtimalımızdır (TELEBE istisna — komanda qərarı). Şəxslərin vəzifələri yoxlanılmayıb — təşkilatçılarla dəqiqləşdirilməlidir.
 
-Коды отделов совпадают с `data/departments.json`, по ним ИИ выбирает исполнителя.
+Şöbə kodları `data/departments.json` ilə eynidir; süni intellekt icraçını bu kodlara görə seçir.
 
-## Схема маршрута
+## Sənədin marşrutu
 
 ```
-Входящий документ
-  → регистрация (канцелярия)
-  → Rektor: Məleykə Abbaszadə  (резолюция «İcra üçün»)
+Daxil olan sənəd
+  → qeydiyyat (dəftərxana)
+  → Rektor: Məleykə Abbaszadə  («İcra üçün» dərkənarı)
       ├─ REKTORLUQ   Rektorluq              Ləman Əliyeva
-      ├─ TEDRIS      Tədris şöbəsi          — (по типу карточки «Tədris»)
+      ├─ TEDRIS      Tədris şöbəsi          — (kartdakı «Tədris» növünə görə)
       ├─ TELEBE      Tələbə işləri          Elçin Məmmədov
       ├─ MALIYYE     Maliyyə şöbəsi         Mirzə Mirzəyev
       ├─ HR          İnsan resursları       Məhluqə Əfəndiyeva
-      ├─ HUQUQ       Hüquq şöbəsi           — нет данных
+      ├─ HUQUQ       Hüquq şöbəsi           — məlumat yoxdur
       ├─ ELM         Elm şöbəsi             Hüseyn Məmmədov (+4)
       ├─ BEYNELXALQ  Beynəlxalq əlaqələr    Nigar Seyidli (+2)
-      └─ TESERRUFAT  Təsərrüfat şöbəsi      — нет данных
+      └─ TESERRUFAT  Təsərrüfat şöbəsi      — məlumat yoxdur
 ```
 
-## Таблица
+## Cədvəl
 
-| Код | Отдел | Кто получал документы | Документов | Какие документы |
+| Kod | Şöbə | Sənədləri alan şəxslər | Sənəd sayı | Sənədlərin mövzusu |
 |---|---|---|---|---|
-| HR | İnsan resursları | Məhluqə Əfəndiyeva; приказы с типом «Kadr» | 98 + 20 | увольнения, отпуска, командировки, приём на работу |
-| TELEBE | Tələbə işləri | Elçin Məmmədov; приказы об академотпуске | 36 + 10 | дипломы, справки, аттестаты, транскрипты, приём, академотпуск |
-| BEYNELXALQ | Beynəlxalq əlaqələr | Nigar Seyidli, Rauf Həsənov, Şahin Pənahov | 27 + 2 + 1 | иностранные студенты, обмен, приглашения |
-| TEDRIS | Tədris şöbəsi | приказы с типом «Tədris»; служебные записки | 20 + 6 | академические долги, кредиты, интерактивные уроки |
-| ELM | Elm şöbəsi | Hüseyn Məmmədov, Nigar İsmayılova, Mirnamik Bəşirov, İsmət Bayramov, Yeganə Əliyeva | 6 + 2 + 1 + 1 + 1 | конференции, сотрудничество, докторантура, библиотека |
-| MALIYYE | Maliyyə şöbəsi | Mirzə Mirzəyev | 5 | пособия, выплаты |
-| REKTORLUQ | Rektorluq | Ləman Əliyeva | 3 | запись на приём к ректору |
-| HUQUQ | Hüquq şöbəsi | — | 0 | в данных нет документов |
-| TESERRUFAT | Təsərrüfat şöbəsi | — | 0 | в данных нет документов |
+| HR | İnsan resursları | Məhluqə Əfəndiyeva; «Kadr» növlü əmrlər | 98 + 20 | işdən azadolma, məzuniyyətlər, ezamiyyətlər, işə qəbul |
+| TELEBE | Tələbə işləri | Elçin Məmmədov; akademik məzuniyyət haqqında əmrlər | 36 + 10 | diplom, arayış, attestat, transkript, qəbul, akademik məzuniyyət |
+| BEYNELXALQ | Beynəlxalq əlaqələr | Nigar Seyidli, Rauf Həsənov, Şahin Pənahov | 27 + 2 + 1 | əcnəbi tələbələr, mübadilə, dəvətlər |
+| TEDRIS | Tədris şöbəsi | «Tədris» növlü əmrlər; xidməti məlumatlar | 20 + 6 | akademik borclar, kreditlər, interaktiv dərslər |
+| ELM | Elm şöbəsi | Hüseyn Məmmədov, Nigar İsmayılova, Mirnamik Bəşirov, İsmət Bayramov, Yeganə Əliyeva | 6 + 2 + 1 + 1 + 1 | konfranslar, əməkdaşlıq, doktorantura, kitabxana |
+| MALIYYE | Maliyyə şöbəsi | Mirzə Mirzəyev | 5 | müavinətlər, ödənişlər |
+| REKTORLUQ | Rektorluq | Ləman Əliyeva | 3 | rektorun qəbuluna yazılma |
+| HUQUQ | Hüquq şöbəsi | — | 0 | məlumatlarda sənəd yoxdur |
+| TESERRUFAT | Təsərrüfat şöbəsi | — | 0 | məlumatlarda sənəd yoxdur |
 
-## Правила разметки
+## Nişanlama qaydaları
 
-Разметка для `eval.py` строится скриптом `data/build_labels.py` из `data/raw/executors.csv` (не в git):
+`eval.py` üçün nişanlar `data/build_labels.py` skripti ilə `data/raw/executors.csv` faylından qurulur (git-də deyil):
 
-- исполнитель → код отдела (таблица выше);
-- правило по теме `mövzu:akademik məzuniyyət` → TELEBE, независимо от исполнителя.
+- icraçı → şöbə kodu (yuxarıdakı cədvəl);
+- mövzu qaydası `mövzu:akademik məzuniyyət` → TELEBE, icraçıdan asılı olmayaraq.
 
-Чтобы поменять отдел: исправить `department_code` в `data/raw/executors.csv` и перезапустить `python data/build_labels.py`.
-Если меняется граница между отделами — поправить и описание в `data/departments.json`, иначе ИИ будет следовать старому описанию.
+Şöbəni dəyişmək üçün: `data/raw/executors.csv` faylında `department_code` sütununu düzəldin və `python data/build_labels.py` əmrini yenidən işə salın.
+Şöbələr arasındakı sərhəd dəyişirsə, `data/departments.json` faylındakı təsviri də düzəldin, əks halda süni intellekt köhnə təsvirə əsasən seçəcək.

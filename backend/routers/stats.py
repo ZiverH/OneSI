@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ai.schema import STATUS_REVIEW, STATUSES
+from ai.schema import STATUS_REJECTED, STATUS_REVIEW, STATUSES
 from backend.db import get_db
 from backend.models import Department, Document, DocumentDepartment
 from backend.serializers import is_overdue
@@ -12,20 +12,24 @@ router = APIRouter()
 
 @router.get("/stats")
 def stats(db: Session = Depends(get_db)):
-    docs = list(db.scalars(select(Document)))
+    all_docs = list(db.scalars(select(Document)))
+    docs = [d for d in all_docs if d.status != STATUS_REJECTED]  # junk does not count in the dashboard
     depts = list(db.scalars(select(Department).order_by(Department.id)))
     total = len(docs)
     by_status = {s: 0 for s in STATUSES}
-    for d in docs:
+    for d in all_docs:
         by_status[d.status] = by_status.get(d.status, 0) + 1
     counts: dict[int, int] = {}
     for d in docs:
         if d.department_id:
             counts[d.department_id] = counts.get(d.department_id, 0) + 1
+    active = {d.id for d in docs}
     co_counts: dict[int, int] = {}
     for link in db.scalars(select(DocumentDepartment)):
+        if link.document_id not in active:
+            continue
         co_counts[link.department_id] = co_counts.get(link.department_id, 0) + 1
-    multi = len({link.document_id for link in db.scalars(select(DocumentDepartment))})
+    multi = len({link.document_id for link in db.scalars(select(DocumentDepartment)) if link.document_id in active})
     confs = [d.confidence for d in docs if d.confidence is not None]
     return {
         "total": total,
@@ -33,6 +37,7 @@ def stats(db: Session = Depends(get_db)):
         "avg_confidence": round(sum(confs) / len(confs), 3) if confs else None,
         "review_share": round(by_status.get(STATUS_REVIEW, 0) / total, 3) if total else 0,
         "by_status": by_status,
+        "rejected": by_status.get(STATUS_REJECTED, 0),
         "multi_department": multi,
         "by_department": [
             {"id": dp.id, "code": dp.code, "name_az": dp.name_az, "count": counts.get(dp.id, 0),

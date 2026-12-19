@@ -10,6 +10,17 @@ import { Card, ErrorBox, Loading, btnSecondary } from '../components/ui.jsx'
 function Preview({ doc }) {
   const url = fileUrl(doc)
   const mime = doc.mime || ''
+  if (doc.status === 'Rədd edildi' && doc.model_used === 'ilkin yoxlama') {
+    return (
+      <div className="rounded-lg border border-dashed border-zinc-300 bg-zinc-50 p-8 text-center text-sm text-zinc-600">
+        <p className="font-medium">Fayl göstərilmir — ilkin yoxlamadan keçmədi</p>
+        <p className="mt-1 text-zinc-500">{doc.ai_reason_az}</p>
+        <a href={url} className="mt-3 inline-block text-xs text-blue-600 hover:underline" download>
+          Faylı yüklə (ehtiyatla açın)
+        </a>
+      </div>
+    )
+  }
   if (mime === 'application/pdf') {
     return <iframe title="Sənəd" src={url} className="h-[75vh] w-full rounded-lg border border-slate-200" />
   }
@@ -151,8 +162,11 @@ export default function DocumentCard({ onChange }) {
             </p>
           </Card>
 
-          {doc.status === 'Yoxlamada' && (
-            <Card title="Əl ilə yoxlama" className="ring-2 ring-amber-300">
+          {(doc.status === 'Yoxlamada' || doc.status === 'Rədd edildi') && (
+            <Card
+              title={doc.status === 'Yoxlamada' ? 'Əl ilə yoxlama' : 'Səhvən rədd edilib? Şöbə seçib bərpa edin'}
+              className={doc.status === 'Yoxlamada' ? 'ring-2 ring-amber-300' : 'ring-1 ring-zinc-300'}
+            >
               <ReviewForm
                 doc={doc}
                 departments={departments}

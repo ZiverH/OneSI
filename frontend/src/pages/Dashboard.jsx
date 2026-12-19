@@ -46,12 +46,13 @@ export default function Dashboard() {
         </button>
       </PageHeader>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 xl:grid-cols-6">
         <Kpi label="Cəmi sənəd" value={stats.total ?? 0} to="/documents" />
         <Kpi label="Gecikmiş" value={stats.overdue ?? 0} tone={stats.overdue ? 'text-red-600' : 'text-slate-900'} to="/documents?overdue=true" />
         <Kpi label="Orta əminlik" value={pct(stats.avg_confidence)} />
         <Kpi label="Yoxlamada olanların payı" value={pct(stats.review_share)} tone="text-amber-600" to="/review" />
         <Kpi label="Bir neçə şöbəyə" value={stats.multi_department ?? 0} tone="text-blue-700" />
+        <Kpi label="Rədd edilmiş (lazımsız)" value={stats.rejected ?? 0} tone="text-zinc-500" to={'/documents?status=' + encodeURIComponent('Rədd edildi')} />
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-5">

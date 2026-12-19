@@ -42,7 +42,7 @@ export default function Documents() {
   }
 
   const rowCls = (d) =>
-    d.overdue ? 'bg-red-50 hover:bg-red-100' : d.status === 'Yoxlamada' ? 'bg-amber-50 hover:bg-amber-100' : 'hover:bg-slate-50'
+    d.status === 'Rədd edildi' ? 'bg-zinc-50 text-zinc-400 hover:bg-zinc-100' : d.overdue ? 'bg-red-50 hover:bg-red-100' : d.status === 'Yoxlamada' ? 'bg-amber-50 hover:bg-amber-100' : 'hover:bg-slate-50'
 
   return (
     <div>

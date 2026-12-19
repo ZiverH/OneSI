@@ -1,6 +1,7 @@
 export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '')
 
-export const STATUSES = ['Daxil oldu', 'Yoxlamada', 'Yönləndirildi', 'İcrada', 'Bağlandı']
+export const STATUSES = ['Daxil oldu', 'Yoxlamada', 'Yönləndirildi', 'İcrada', 'Bağlandı', 'Rədd edildi']
+export const REJECTED = 'Rədd edildi'
 
 export class ApiError extends Error {}
 

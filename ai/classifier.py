@@ -13,7 +13,8 @@ from ai import coexec
 from ai.files import load_file
 from ai.prompts import RETRY_INSTRUCTION, USER_INSTRUCTION, build_system_prompt
 from ai.rules import document_text, load_rules, match
-from ai.schema import STATUS_REVIEW, DocAnalysis
+from ai.precheck import precheck
+from ai.schema import STATUS_REJECTED, STATUS_REVIEW, DocAnalysis
 from ai.scoring import combine
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -52,12 +53,19 @@ def _failure(error: str, model: str, started: float, raw: str = "") -> dict:
     return {
         "doc_type": "digər", "sender": None, "doc_number": None, "doc_date": None,
         "subject": "", "deadline": None, "amount": None,
-        "department_code": None, "reason_az": f"AI təhlili alınmadı: {error}",
+        "department_code": None, "reason_az": "Süni intellekt təhlili alınmadı (texniki xəta). Sənədi əl ilə yoxlayın.",
         "summary_az": "", "confidence": 0.0,
         "status": STATUS_REVIEW, "model_used": model,
         "latency_ms": int((time.perf_counter() - started) * 1000),
         "raw_ai_json": raw, "error": error,
     }
+
+
+def _rejected(reason: str, model: str, started: float, error: str | None = None) -> dict:
+    res = _failure(error or reason, model, started)
+    res.update(status=STATUS_REJECTED, reason_az=f"Sənəd rədd edildi: {reason}.", error=error,
+               scoring={"review_reasons": [reason], "notes": []})
+    return res
 
 
 def classify_document(file_path: str, departments: list[dict], provider: str | None = None,
@@ -70,6 +78,10 @@ def classify_document(file_path: str, departments: list[dict], provider: str | N
     started = time.perf_counter()
     model = provider
     raw = ""
+    reason = precheck(file_path)
+    if reason:  # fake, empty or broken file: no AI call, no cost
+        log.info("rejected before AI %s: %s", Path(file_path).name, reason)
+        return _rejected(reason, "ilkin yoxlama", started)
     try:
         mod = _provider_module(provider)
         f = load_file(file_path)
@@ -90,6 +102,8 @@ def classify_document(file_path: str, departments: list[dict], provider: str | N
             return _failure(f"etibarsız JSON: {last_error}", model, started, raw)
     except Exception as e:  # network / API / file errors must not crash the app
         log.exception("AI call failed")
+        if "media_processing_failed" in str(e) or "not valid" in str(e):
+            return _rejected("Fayl zədələnib, model onu aça bilmədi", model, started, f"{type(e).__name__}: {e}")
         return _failure(f"{type(e).__name__}: {e}", model, started, raw)
 
     result = analysis.model_dump()
@@ -107,6 +121,17 @@ def classify_document(file_path: str, departments: list[dict], provider: str | N
                                             result.get("co_departments") or [], codes)
     combine(result, rule, threshold, {d["code"]: d["name_az"] for d in departments},
             co_codes={c["code"] for c in result["co_departments"] if c["source"] == coexec.SOURCE_TEXT})
+
+    if not result.get("relevant", True):
+        if result["confidence"] < threshold:  # low confidence + "not ours" = junk
+            result["status"] = STATUS_REJECTED
+            result["scoring"]["review_reasons"] = ["Sənəd universitetin işinə aid deyil"]
+            result["reason_az"] = "Sənəd rədd edildi: universitetin işinə aid deyil. " + result["reason_az"]
+            result["department_code"] = None
+            result["co_departments"] = []
+        else:  # contradictory answer: let a person decide
+            result["status"] = STATUS_REVIEW
+            result["scoring"]["review_reasons"].append("Sİ sənədin universitetə aid olmadığını düşünür")
 
     latency_ms = int((time.perf_counter() - started) * 1000)
     result.update({

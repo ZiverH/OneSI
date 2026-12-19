@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { api } from '../api.js'
 import { Spinner, btnPrimary, inputCls } from './ui.jsx'
 
@@ -34,6 +34,18 @@ export default function ReviewForm({ doc, departments, onDone }) {
         .filter(([id]) => Number(id) !== Number(deptId))
         .map(([id, role]) => ({ department_id: Number(id), role }))
       const updated = await api.review(doc.id, deptId, comment.trim(), coList)
+      onDone?.(updated)
+    } catch (err) {
+      setError(err.message)
+      setBusy(false)
+    }
+  }
+
+  async function reject() {
+    setBusy(true)
+    setError(null)
+    try {
+      const updated = await api.setStatus(doc.id, 'Rədd edildi')
       onDone?.(updated)
     } catch (err) {
       setError(err.message)
@@ -96,6 +108,19 @@ export default function ReviewForm({ doc, departments, onDone }) {
             })}
         </div>
       </div>
+      {doc.status === 'Yoxlamada' && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={reject}
+            disabled={busy}
+            className="text-xs text-zinc-500 underline-offset-2 hover:text-red-600 hover:underline"
+            title="Sənəd universitetə aid deyil və ya saxtadır — heç bir şöbəyə göndərilməyəcək"
+          >
+            Lazımsızdır — rədd et
+          </button>
+        </div>
+      )}
       {changed && <p className="text-xs text-amber-700">Şöbə dəyişdirilir — düzəliş sistemdə qeydə alınacaq.</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
     </form>

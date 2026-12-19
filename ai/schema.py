@@ -12,7 +12,8 @@ STATUS_REVIEW = "Yoxlamada"
 STATUS_ROUTED = "Yönləndirildi"
 STATUS_IN_PROGRESS = "İcrada"
 STATUS_CLOSED = "Bağlandı"
-STATUSES = [STATUS_RECEIVED, STATUS_REVIEW, STATUS_ROUTED, STATUS_IN_PROGRESS, STATUS_CLOSED]
+STATUS_REJECTED = "Rədd edildi"  # not a university document: fake, empty, broken or unrelated
+STATUSES = [STATUS_RECEIVED, STATUS_REVIEW, STATUS_ROUTED, STATUS_IN_PROGRESS, STATUS_CLOSED, STATUS_REJECTED]
 
 
 class CoDepartment(BaseModel):
@@ -36,4 +37,5 @@ class DocAnalysis(BaseModel):
     department_code_alt: Optional[str] = None
     confidence_alt: float = 0.0
     readable: bool = True
+    relevant: bool = True
     co_departments: list[CoDepartment] = Field(default_factory=list)

@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from ai.classifier import classify_document, load_departments  # noqa: E402
-from ai.schema import STATUS_REVIEW  # noqa: E402
+from ai.schema import STATUS_ROUTED  # noqa: E402
 
 
 def read_labels(path: Path) -> list[dict]:
@@ -74,8 +74,8 @@ def main():
     dept_ok = sum(r["department_code"] == row["true_department_code"] for row, r in results)
     type_ok = sum(r["doc_type"] == row.get("true_doc_type") for row, r in results if row.get("true_doc_type"))
     typed = sum(1 for row, _ in results if row.get("true_doc_type"))
-    review = [(row, r) for row, r in results if r["status"] == STATUS_REVIEW]
-    confident = [(row, r) for row, r in results if r["status"] != STATUS_REVIEW]
+    review = [(row, r) for row, r in results if r["status"] != STATUS_ROUTED]
+    confident = [(row, r) for row, r in results if r["status"] == STATUS_ROUTED]
     conf_ok = sum(r["department_code"] == row["true_department_code"] for row, r in confident)
     errors = sum(1 for _, r in results if r.get("error"))
     lat = [r["latency_ms"] for _, r in results if not r.get("error")]

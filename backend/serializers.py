@@ -2,11 +2,11 @@ import json
 from datetime import date
 
 from backend.models import Department, Document, History
-from ai.schema import STATUS_CLOSED
+from ai.schema import STATUS_CLOSED, STATUS_REJECTED
 
 
 def is_overdue(doc: Document) -> bool:
-    return bool(doc.deadline and doc.deadline < date.today() and doc.status != STATUS_CLOSED)
+    return bool(doc.deadline and doc.deadline < date.today() and doc.status not in (STATUS_CLOSED, STATUS_REJECTED))
 
 
 def dept_short(d: Department | None) -> dict | None:

@@ -16,3 +16,4 @@ data/eval_results*.csv
 .playwright-mcp/
 # real university documents with personal data: never commit
 data/raw/
+demo/

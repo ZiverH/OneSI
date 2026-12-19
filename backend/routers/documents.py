@@ -22,7 +22,7 @@ from ai.classifier import classify_document
 from ai.files import SUPPORTED, sniff_pdf
 from ai.providers import claude as claude_provider
 from ai.rules import document_text, norm
-from ai.schema import STATUS_RECEIVED, STATUS_REVIEW, STATUS_ROUTED, STATUSES
+from ai.schema import STATUS_RECEIVED, STATUS_REJECTED, STATUS_REVIEW, STATUS_ROUTED, STATUSES
 from backend.archives import ARCHIVE_EXTS, MAX_FILES, ArchiveError, unpack
 from backend.db import ROOT, SessionLocal, get_db
 from ai.coexec import ROLES, SOURCE_OPERATOR
@@ -324,6 +324,8 @@ def _apply_result(db: Session, doc: Document, res: dict, by_code: dict):
     _log(db, doc, ACTOR_AI, "Süni intellekt təhlili", None,
          f"{code}, əminlik {round((res.get('confidence') or 0) * 100)}%")
     reasons = (res.get("scoring") or {}).get("review_reasons") or []
+    if doc.status == STATUS_REJECTED and reasons:
+        _log(db, doc, ACTOR_AI, "Rədd edilmə səbəbi", None, "; ".join(reasons))
     if doc.status == STATUS_REVIEW and reasons:
         _log(db, doc, ACTOR_AI, "Yoxlamaya göndərilmə səbəbi", None, "; ".join(reasons))
     _log(db, doc, ACTOR_AI, "Status dəyişdi", STATUS_RECEIVED, doc.status)

@@ -8,7 +8,8 @@ from sqlalchemy import inspect, select, text
 
 from backend.db import ROOT, Base, SessionLocal, engine
 from backend.models import Department
-from backend.routers import departments, documents, stats
+from backend import mail_intake
+from backend.routers import departments, documents, mail, stats
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
@@ -52,6 +53,12 @@ app.add_middleware(
 app.include_router(documents.router)
 app.include_router(departments.router)
 app.include_router(stats.router)
+app.include_router(mail.router)
+
+
+@app.on_event("startup")
+def _start_mail():
+    mail_intake.start_poller()
 
 
 @app.get("/health")

@@ -61,6 +61,8 @@ export const api = {
     postJson(`/documents/${id}/review`, { department_id: Number(department_id), comment: comment || null }),
   setStatus: (id, status) => postJson(`/documents/${id}/status`, { status }),
   stats: () => request('/stats'),
+  mailStatus: () => request('/mail/status'),
+  mailPoll: () => request('/mail/poll', { method: 'POST' }),
 }
 
 export const fileUrl = (doc) => (doc?.file_url ? API_URL + doc.file_url : `${API_URL}/documents/${doc?.id}/file`)

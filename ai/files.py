@@ -8,7 +8,7 @@ MAX_IMAGE_BYTES = 4_500_000
 MAX_IMAGE_SIDE = 2400
 
 IMAGE_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
-SUPPORTED = {".pdf", ".docx", *IMAGE_TYPES}
+SUPPORTED = {".pdf", ".docx", ".txt", *IMAGE_TYPES}
 
 
 MIN_DOCX_TEXT = 200
@@ -102,6 +102,8 @@ def load_file(file_path: str) -> LoadedFile:
         raise ValueError(f"Dəstəklənməyən fayl növü: {ext}")
     if ext == ".pdf" or sniff_pdf(path):
         return LoadedFile("pdf", "application/pdf", data=path.read_bytes())
+    if ext == ".txt":
+        return LoadedFile("text", "text/plain", text=path.read_text(encoding="utf-8", errors="replace"))
     if ext == ".docx":
         text = docx_to_text(path)
         images = docx_images(path) if len(text.strip()) < MIN_DOCX_TEXT else []

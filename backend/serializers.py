@@ -51,6 +51,8 @@ def document_out(doc: Document) -> dict:
         "error": doc.error,
         "overdue": is_overdue(doc),
         "scoring": _json(doc.scoring_json),
+        "source": doc.source or "Yükləmə",
+        "source_from": doc.source_from,
     }
 
 

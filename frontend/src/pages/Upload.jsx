@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api.js'
 import DocumentFields, { TextBlock } from '../components/DocumentFields.jsx'
+import MailBox from '../components/MailBox.jsx'
 import ScoreBreakdown from '../components/ScoreBreakdown.jsx'
 import { Card, Confidence, ErrorBox, PageHeader, Spinner, StatusBadge, btnPrimary, btnSecondary } from '../components/ui.jsx'
 
@@ -321,6 +322,18 @@ export default function Upload({ onChange }) {
           </>
         )}
       </div>
+
+      <MailBox
+        onDocuments={async (ids) => {
+          reset()
+          try {
+            setJobs(await api.documents({ ids: ids.join(',') }))
+          } catch (e) {
+            setError(e.message)
+          }
+          onChange?.()
+        }}
+      />
 
       {error && (
         <div className="mt-6">

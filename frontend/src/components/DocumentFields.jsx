@@ -26,6 +26,10 @@ export default function DocumentFields({ doc, showStatus = true }) {
         </Field>
         <Field label="Məbləğ">{fmtAmount(doc.amount)}</Field>
         <Field label="Fayl">{dash(doc.original_name)}</Field>
+        <Field label="Daxil olma forması">
+          {doc.source || 'Yükləmə'}
+          {doc.source_from && <span className="text-slate-500"> · {doc.source_from}</span>}
+        </Field>
         <div className="sm:col-span-2">
           <Field label="Mövzu">{dash(doc.subject)}</Field>
         </div>

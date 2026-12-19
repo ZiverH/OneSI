@@ -48,6 +48,9 @@ class Document(Base):
     error: Mapped[Optional[str]] = mapped_column(Text)
     raw_ai_json: Mapped[Optional[str]] = mapped_column(Text)
     scoring_json: Mapped[Optional[str]] = mapped_column(Text)  # confidence breakdown (ai.scoring)
+    source: Mapped[Optional[str]] = mapped_column(String(30))  # how it arrived: "E-poçt"; null = uploaded
+    source_ref: Mapped[Optional[str]] = mapped_column(String(500), index=True)  # email Message-ID
+    source_from: Mapped[Optional[str]] = mapped_column(String(300))
 
     department: Mapped[Optional[Department]] = relationship(foreign_keys=[department_id])
     ai_department: Mapped[Optional[Department]] = relationship(foreign_keys=[ai_department_id])

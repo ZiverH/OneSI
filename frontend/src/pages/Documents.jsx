@@ -108,6 +108,11 @@ export default function Documents() {
                   <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900">{dash(d.doc_number)}</td>
                   <td className="whitespace-nowrap px-4 py-3">{dash(d.doc_type)}</td>
                   <td className="max-w-[12rem] truncate px-4 py-3" title={d.sender || ''}>
+                    {d.source === 'E-poçt' && (
+                      <span title={`E-poçt: ${d.source_from || ''}`} className="mr-1 text-blue-500">
+                        ✉
+                      </span>
+                    )}
                     {dash(d.sender)}
                   </td>
                   <td className="max-w-[20rem] truncate px-4 py-3" title={d.subject || ''}>

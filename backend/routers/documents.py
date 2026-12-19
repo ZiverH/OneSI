@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ai.classifier import classify_document
-from ai.files import SUPPORTED, docx_to_text, sniff_pdf
+from ai.files import SUPPORTED, sniff_pdf
 from ai.providers import claude as claude_provider
 from ai.rules import document_text, norm
 from ai.schema import STATUS_RECEIVED, STATUS_REVIEW, STATUS_ROUTED, STATUSES
@@ -82,7 +82,8 @@ def _log(db: Session, doc: Document, actor: str, action: str, old=None, new=None
                    old_value=None if old is None else str(old), new_value=None if new is None else str(new)))
 
 
-def _create_document(db: Session, name: str, data: bytes) -> Document:
+def _create_document(db: Session, name: str, data: bytes, actor: str = ACTOR_OPERATOR,
+                     action: str = "Sənəd yükləndi", **source) -> Document:
     ext = Path(name).suffix.lower()
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     stored = UPLOAD_DIR / f"{uuid.uuid4().hex}{ext}"
@@ -91,16 +92,18 @@ def _create_document(db: Session, name: str, data: bytes) -> Document:
         mime = "application/pdf"
     elif ext == ".docx":
         mime = DOCX_MIME
+    elif ext == ".txt":
+        mime = "text/plain; charset=utf-8"
     else:
         mime = mimetypes.guess_type(name)[0] or "application/octet-stream"
     try:
         file_path = str(stored.relative_to(ROOT))
     except ValueError:  # UPLOAD_DIR outside the project (absolute path); ROOT / abs_path == abs_path
         file_path = str(stored)
-    doc = Document(file_path=file_path, original_name=name, mime=mime, status=STATUS_RECEIVED)
+    doc = Document(file_path=file_path, original_name=name, mime=mime, status=STATUS_RECEIVED, **source)
     db.add(doc)
     db.flush()
-    _log(db, doc, ACTOR_OPERATOR, "Sənəd yükləndi", None, STATUS_RECEIVED)
+    _log(db, doc, actor, action, None, STATUS_RECEIVED)
     db.commit()
     return doc
 
@@ -173,7 +176,7 @@ def upload(file: UploadFile = File(...), db: Session = Depends(get_db)):
     name = Path(file.filename or "sened").name
     ext = Path(name).suffix.lower()
     if ext not in SUPPORTED:
-        raise HTTPException(400, f"Dəstəklənməyən fayl növü: {ext or '?'} (PDF, JPG, PNG, DOCX)")
+        raise HTTPException(400, f"Dəstəklənməyən fayl növü: {ext or '?'} (PDF, JPG, PNG, DOCX, TXT)")
     doc = _create_document(db, name, file.file.read())
     _analyze_and_save(db, doc)
     db.refresh(doc)
@@ -315,9 +318,9 @@ def get_document(doc_id: int, db: Session = Depends(get_db)):
     out = document_out(doc)
     out["history"] = [history_out(h) for h in doc.history]
     out["text_preview"] = None
-    if doc.mime == DOCX_MIME:
+    if doc.mime == DOCX_MIME or (doc.mime or "").startswith("text/plain"):
         try:
-            out["text_preview"] = docx_to_text(ROOT / doc.file_path)
+            out["text_preview"] = document_text(str(ROOT / doc.file_path))
         except Exception:
             out["text_preview"] = None
     return out

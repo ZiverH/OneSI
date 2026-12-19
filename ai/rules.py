@@ -31,6 +31,8 @@ def document_text(file_path: str) -> str:
             return "\n".join((p.extract_text() or "") for p in PdfReader(str(path)).pages[:10])
         if path.suffix.lower() == ".docx":
             return docx_to_text(path)
+        if path.suffix.lower() == ".txt":
+            return path.read_text(encoding="utf-8", errors="replace")
     except Exception:
         return ""
     return ""

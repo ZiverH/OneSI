@@ -39,14 +39,14 @@ def _file_blocks(f: LoadedFile) -> list[dict]:
     return blocks
 
 
-def call(f: LoadedFile, system, messages_text: list[str]) -> tuple[str, str, dict]:
+def call(f: LoadedFile, system, messages_text: list[str], model: str | None = None) -> tuple[str, str, dict]:
     """Returns (raw_text, model_used, usage). system: str or [static, dynamic]; the static part is cached. messages_text[0] goes with the file; the rest are retry hints."""
     content = [*_file_blocks(f), {"type": "text", "text": messages_text[0]}]
     messages = [{"role": "user", "content": content}]
     for extra in messages_text[1:]:
         messages[0]["content"].append({"type": "text", "text": extra})
 
-    model = model_name()
+    model = model or model_name()
     kwargs = {}
     if model in ("claude-sonnet-5-5", "claude-opus-5-5", "claude-opus-5", "claude-fable-5-2", "claude-fable-5-1"):
         kwargs = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}

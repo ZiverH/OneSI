@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from ai.classifier import classify_document
+from ai.classifier import classify_document, fast_model
 from ai.files import SUPPORTED, sniff_pdf
 from ai.providers import claude as claude_provider
 from ai.rules import document_text, norm
@@ -39,7 +39,7 @@ ACTOR_OPERATOR = "Operator"
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 # rough USD per document, for the confirmation dialog only
-COST_PER_DOC = {"claude-opus": 0.03, "claude-sonnet": 0.015, "claude-haiku": 0.001, "claude-fable": 0.06}
+COST_PER_DOC = {"claude-opus": 0.03, "claude-sonnet": 0.015, "claude-haiku": 0.0011, "claude-fable": 0.06}
 
 _executor = ThreadPoolExecutor(max_workers=int(os.getenv("AI_WORKERS") or 3), thread_name_prefix="ai")
 _inflight: set[int] = set()  # queued or running, so a document is never analyzed (and billed) twice
@@ -193,6 +193,10 @@ def upload(file: UploadFile = File(...), db: Session = Depends(get_db)):
 def _est_cost(n: int) -> tuple[str, float]:
     model = claude_provider.model_name() if (os.getenv("AI_PROVIDER") or "claude") == "claude" else os.getenv("GEMINI_MODEL") or "gemini"
     per = next((v for k, v in COST_PER_DOC.items() if model.startswith(k)), 0.015)
+    fast = fast_model((os.getenv("AI_PROVIDER") or "claude").lower())
+    if fast:  # every document on the fast model, ~15% re-read by the main one
+        fast_per = next((v for k, v in COST_PER_DOC.items() if fast.startswith(k)), 0.0011)
+        return f"{fast} → {model}", round(n * (fast_per + 0.15 * per), 2)
     return model, round(n * per, 2)
 
 
@@ -323,6 +327,11 @@ def _apply_result(db: Session, doc: Document, res: dict, by_code: dict):
         for c in res.get("co_departments") or [] if c.get("code") in by_code and by_code[c["code"]] != dept_id
     ], keep_operator=True)
 
+    fp = res.get("first_pass")
+    if fp:
+        _log(db, doc, ACTOR_AI, "Birinci mərhələ (sürətli model)", None,
+             f"{fp.get('model')}: {fp.get('department_code') or '—'}, əminlik {round((fp.get('confidence') or 0) * 100)}% — "
+             f"şübhəli olduğu üçün güclü modelə göndərildi ({'; '.join(fp.get('review_reasons') or []) or 'xəta'})")
     code = res.get("department_code") or "—"
     _log(db, doc, ACTOR_AI, "Süni intellekt təhlili", None,
          f"{code}, əminlik {round((res.get('confidence') or 0) * 100)}%")

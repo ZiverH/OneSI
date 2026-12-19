@@ -36,7 +36,17 @@ export default function ScoreBreakdown({ scoring }) {
     <div className="rounded-lg border border-slate-200 bg-slate-50/60 px-4 py-2">
       <p className="pt-1 text-xs font-medium uppercase tracking-wide text-slate-400">Əminliyin tərkibi</p>
       <div className="divide-y divide-slate-100">
-        <Row label="Süni intellekt" value={pct(scoring.llm)}>
+        {scoring.first_pass && (
+          <Row
+            label="1-ci mərhələ (sürətli model)"
+            value={`${scoring.first_pass.department_code || '—'} · ${pct(scoring.first_pass.confidence)}`}
+            tone="warn"
+          >
+            Şübhəli olduğu üçün güclü model yenidən oxudu
+            {scoring.first_pass.review_reasons?.length > 0 && <>: {scoring.first_pass.review_reasons.join('; ')}</>}
+          </Row>
+        )}
+        <Row label={scoring.first_pass ? 'Süni intellekt (2-ci mərhələ)' : 'Süni intellekt'} value={pct(scoring.llm)}>
           {scoring.alt_code && (
             <>
               İkinci variant: {scoring.alt_name || scoring.alt_code} — {pct(scoring.alt)}

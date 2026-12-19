@@ -69,21 +69,12 @@ def _rejected(reason: str, model: str, started: float, error: str | None = None)
     return res
 
 
-def classify_document(file_path: str, departments: list[dict], provider: str | None = None,
-                      examples: list[dict] | None = None) -> dict:
-    """Analyze one document. Never raises: on any failure returns status=Yoxlamada, confidence=0.
-
-    examples: operator corrections for similar documents, [{"text", "correct", "ai"}] (few-shot)."""
-    provider = (provider or os.getenv("AI_PROVIDER") or "claude").lower()
-    threshold = float(os.getenv("CONFIDENCE_THRESHOLD", "0.75"))
-    started = time.perf_counter()
-    model = provider
+def _one_pass(file_path: str, departments: list[dict], provider: str, examples, model_override: str | None,
+              threshold: float, started: float) -> dict:
+    """One model call (plus one retry on invalid JSON), checked against rules. Never raises."""
+    model = model_override or provider
     raw = ""
     usage: dict = {}
-    reason = precheck(file_path)
-    if reason:  # fake, empty or broken file: no AI call, no cost
-        log.info("rejected before AI %s: %s", Path(file_path).name, reason)
-        return _rejected(reason, "ilkin yoxlama", started)
     try:
         mod = _provider_module(provider)
         f = load_file(file_path)
@@ -92,7 +83,7 @@ def classify_document(file_path: str, departments: list[dict], provider: str | N
         prompts = [USER_INSTRUCTION]
         last_error = ""
         for attempt in range(2):
-            out = mod.call(f, system, prompts)
+            out = mod.call(f, system, prompts, model=model_override) if model_override else mod.call(f, system, prompts)
             raw, model = out[0], out[1]
             for k, v in (out[2] if len(out) > 2 else {}).items():
                 usage[k] = usage.get(k, 0) + v
@@ -104,12 +95,12 @@ def classify_document(file_path: str, departments: list[dict], provider: str | N
                 log.warning("invalid AI JSON (attempt %d): %s", attempt + 1, last_error)
                 prompts = [USER_INSTRUCTION, RETRY_INSTRUCTION.format(error=last_error)]
         else:
-            return _failure(f"etibarsız JSON: {last_error}", model, started, raw)
+            return _with_usage(_failure(f"etibarsız JSON: {last_error}", model, started, raw), model, usage)
     except Exception as e:  # network / API / file errors must not crash the app
         log.exception("AI call failed")
         if "media_processing_failed" in str(e) or "not valid" in str(e):
             return _rejected("Fayl zədələnib, model onu aça bilmədi", model, started, f"{type(e).__name__}: {e}")
-        return _failure(f"{type(e).__name__}: {e}", model, started, raw)
+        return _with_usage(_failure(f"{type(e).__name__}: {e}", model, started, raw), model, usage)
 
     result = analysis.model_dump()
     result["confidence"] = max(0.0, min(1.0, result["confidence"]))
@@ -138,20 +129,74 @@ def classify_document(file_path: str, departments: list[dict], provider: str | N
             result["status"] = STATUS_REVIEW
             result["scoring"]["review_reasons"].append("Sİ sənədin universitetə aid olmadığını düşünür")
 
-    latency_ms = int((time.perf_counter() - started) * 1000)
+    result.update({"model_used": model, "raw_ai_json": raw, "error": None})
+    return _with_usage(result, model, usage)
+
+
+def _with_usage(result: dict, model: str, usage: dict) -> dict:
     result.update({
-        "model_used": model,
-        "latency_ms": latency_ms,
-        "raw_ai_json": raw,
-        "error": None,
         "input_tokens": sum(usage.get(k, 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")) or None,
         "output_tokens": usage.get("output_tokens"),
         "cost_usd": cost_usd(model, usage),
         "usage": usage,
     })
-    log.info("classified %s: %s conf=%.2f model=%s %dms tokens in=%s out=%s cached=%s cost=$%s",
-             Path(file_path).name, result["department_code"], result["confidence"], model, latency_ms,
-             result["input_tokens"], result["output_tokens"], usage.get("cache_read_input_tokens", 0), result["cost_usd"])
+    return result
+
+
+def fast_model(provider: str) -> str | None:
+    """Two-tier mode: a cheap model reads every document, the main model only re-reads the doubtful ones."""
+    if provider != "claude":
+        return None
+    fast = (os.getenv("CLAUDE_FAST_MODEL") or "").strip()
+    main = (os.getenv("CLAUDE_MODEL") or "claude-sonnet-5-5").strip()
+    return fast if fast and fast != main else None
+
+
+def _add(a, b):
+    return (a or 0) + (b or 0) if (a is not None or b is not None) else None
+
+
+def classify_document(file_path: str, departments: list[dict], provider: str | None = None,
+                      examples: list[dict] | None = None) -> dict:
+    """Analyze one document. Never raises: on any failure returns status=Yoxlamada, confidence=0.
+
+    examples: operator corrections for similar documents, [{"text", "correct", "ai"}] (few-shot).
+    With CLAUDE_FAST_MODEL set, the fast model goes first and CLAUDE_MODEL re-reads only what it would send to review."""
+    provider = (provider or os.getenv("AI_PROVIDER") or "claude").lower()
+    threshold = float(os.getenv("CONFIDENCE_THRESHOLD", "0.75"))
+    started = time.perf_counter()
+    reason = precheck(file_path)
+    if reason:  # fake, empty or broken file: no AI call, no cost
+        log.info("rejected before AI %s: %s", Path(file_path).name, reason)
+        return _rejected(reason, "ilkin yoxlama", started)
+
+    fast = fast_model(provider)
+    result = _one_pass(file_path, departments, provider, examples, fast, threshold, started)
+    if fast and result["status"] == STATUS_REVIEW:
+        first = result
+        second = _one_pass(file_path, departments, provider, examples, None, threshold, started)
+        if second.get("error") and not first.get("error"):
+            result = first  # the strong model failed: keep the fast model's answer
+            result.setdefault("scoring", {}).setdefault("notes", []).append("Güclü model cavab vermədi")
+        else:
+            result = second
+        result["first_pass"] = {
+            "model": first.get("model_used"), "department_code": first.get("department_code"),
+            "confidence": first.get("confidence"), "review_reasons": (first.get("scoring") or {}).get("review_reasons") or [],
+        }
+        if result is second:
+            result["model_used"] = f"{first.get('model_used')} → {second.get('model_used')}"
+            for k in ("input_tokens", "output_tokens", "cost_usd"):
+                result[k] = _add(first.get(k), second.get(k))
+            if result.get("cost_usd") is not None:
+                result["cost_usd"] = round(result["cost_usd"], 6)
+        if result.get("scoring") is not None:
+            result["scoring"]["first_pass"] = result["first_pass"]
+
+    result["latency_ms"] = int((time.perf_counter() - started) * 1000)
+    log.info("classified %s: %s conf=%.2f model=%s %dms tokens in=%s out=%s cost=$%s",
+             Path(file_path).name, result.get("department_code"), result.get("confidence") or 0, result.get("model_used"),
+             result["latency_ms"], result.get("input_tokens"), result.get("output_tokens"), result.get("cost_usd"))
     return result
 
 

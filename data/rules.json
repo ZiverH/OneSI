@@ -3,8 +3,8 @@
   "min_hits": 1,
   "keywords": {
     "HR": ["işdən azad", "vəzifədən azad", "ödənişsiz məzuniyyət", "əmək məzuniyyəti", "ezamiyyə", "ezam olun", "işə qəbul", "işə bərpa", "əmək müqaviləsi", "ştat vahidi", "kadr"],
-    "TELEBE": ["akademik məzuniyyət", "diplom", "arayış", "attestat", "transkript", "yataqxana", "təqaüd", "tələbə bileti", "köçürülmə"],
-    "TEDRIS": ["akademik borc", "kredit borc", "kreditin tanınması", "kreditlərin tanınması", "ekvivalent", "dərs cədvəl", "tədris planı", "interaktiv dərs"],
+    "TELEBE": ["diplom", "arayış", "attestat", "transkript", "yataqxana", "təqaüd", "tələbə bileti", "köçürülmə"],
+    "TEDRIS": ["akademik məzuniyyət", "təcrübə keçmə", "akademik borc", "kredit borc", "kreditin tanınması", "kreditlərin tanınması", "ekvivalent", "dərs cədvəl", "tədris planı", "interaktiv dərs"],
     "MALIYYE": ["vöen", "iban", "hesab-faktura", "ədv", "müavinət", "ödəniş tapşırığı", "təhsil haqqı"],
     "HUQUQ": ["məhkəmə", "iddia ərizəsi", "prokurorluq", "notariat"],
     "ELM": ["konfrans", "qrant", "doktorantura", "dissertasiya", "elmi seminar", "elmi məqalə", "kitabxana"],
@@ -13,8 +13,8 @@
     "REKTORLUQ": ["rektorun qəbulu", "qəbuluna yazıl"]
   },
   "boundaries_az": [
-    "Akademik məzuniyyət verilməsi haqqında əmr və ərizələr — TELEBE, əmrdə akademik borc və ya kredit qeyd olunsa belə.",
-    "Akademik məzuniyyət olmadan akademik borcların və kredit borclarının ləğvi haqqında əmrlər — TEDRIS.",
+    "Akademik məzuniyyət (əmrlər və ərizələr), akademik və kredit borclarının ləğvi, kreditlərin tanınması — TEDRIS.",
+    "Tələbənin akademik məzuniyyəti İnsan resurslarına aid deyil: HR yalnız əməkdaşların (işçilərin) məzuniyyəti ilə məşğuldur.",
     "Diplom, arayış, attestat, transkript, qəbul qaydaları barədə sorğular — TELEBE.",
     "Əməkdaşların ezamiyyəti, işdən azad olunması, ödənişsiz məzuniyyəti — HR."
   ]

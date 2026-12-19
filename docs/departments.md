@@ -27,9 +27,9 @@ Daxil olan sənəd
 | Kod | Şöbə | Sənədləri alan şəxslər | Sənəd sayı | Sənədlərin mövzusu |
 |---|---|---|---|---|
 | HR | İnsan resursları | Məhluqə Əfəndiyeva; «Kadr» növlü əmrlər | 98 + 20 | işdən azadolma, məzuniyyətlər, ezamiyyətlər, işə qəbul |
-| TELEBE | Tələbə işləri | Elçin Məmmədov; akademik məzuniyyət haqqında əmrlər | 36 + 10 | diplom, arayış, attestat, transkript, qəbul, akademik məzuniyyət |
+| TELEBE | Tələbə işləri | Elçin Məmmədov | 36 | diplom, arayış, attestat, transkript, qəbul |
 | BEYNELXALQ | Beynəlxalq əlaqələr | Nigar Seyidli, Rauf Həsənov, Şahin Pənahov | 27 + 2 + 1 | əcnəbi tələbələr, mübadilə, dəvətlər |
-| TEDRIS | Tədris şöbəsi | «Tədris» növlü əmrlər; xidməti məlumatlar | 20 + 6 | akademik borclar, kreditlər, interaktiv dərslər |
+| TEDRIS | Tədris şöbəsi | «Tədris» növlü əmrlər; xidməti məlumatlar | 36 | kreditlərin tanınması, akademik borcların ləğvi, akademik məzuniyyət, təcrübə, interaktiv dərslər |
 | ELM | Elm şöbəsi | Hüseyn Məmmədov, Nigar İsmayılova, Mirnamik Bəşirov, İsmət Bayramov, Yeganə Əliyeva | 6 + 2 + 1 + 1 + 1 | konfranslar, əməkdaşlıq, doktorantura, kitabxana |
 | MALIYYE | Maliyyə şöbəsi | Mirzə Mirzəyev | 5 | müavinətlər, ödənişlər |
 | REKTORLUQ | Rektorluq | Ləman Əliyeva | 3 | rektorun qəbuluna yazılma |
@@ -41,7 +41,7 @@ Daxil olan sənəd
 `eval.py` üçün nişanlar `data/build_labels.py` skripti ilə `data/raw/executors.csv` faylından qurulur (git-də deyil):
 
 - icraçı → şöbə kodu (yuxarıdakı cədvəl);
-- mövzu qaydası `mövzu:akademik məzuniyyət` → TELEBE, icraçıdan asılı olmayaraq.
+- mövzu qaydası `mövzu:akademik məzuniyyət` → TEDRIS, icraçıdan asılı olmayaraq (kartlarda bu əmrlər «Tədris» növlüdür).
 
 Şöbəni dəyişmək üçün: `data/raw/executors.csv` faylında `department_code` sütununu düzəldin və `python data/build_labels.py` əmrini yenidən işə salın.
 Şöbələr arasındakı sərhəd dəyişirsə, `data/departments.json` faylındakı təsviri də düzəldin, əks halda süni intellekt köhnə təsvirə əsasən seçəcək.

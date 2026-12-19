@@ -16,7 +16,7 @@ Qaydalar:
 - `doc_type` bunlardan biri: rəsmi məktub, ərizə, hesab-faktura, müqavilə, şikayət, əmr, sorğu, digər.
 
 Əminlik şkalası (`confidence` — seçdiyin şöbənin düzgün olma ehtimalı):
-- 0.90-1.00: şöbənin təsviri və ya sərhəd qaydası bu sənədi birbaşa əhatə edir, başqa şöbə uyğun deyil.
+- 0.90-1.00: sənədin əsas mövzusu şöbənin təsvirində birbaşa adlanır və başqa heç bir şöbə uyğun deyil.
 - 0.75-0.89: bir şöbə aydın uyğundur, amma sənəd təsvirdə birbaşa adlanmır və ya ikinci şöbə zəif mümkündür.
 - 0.50-0.74: iki şöbə real olaraq mümkündür.
 - 0.50-dən aşağı: sənəd yaxşı oxunmur və ya heç bir şöbə aydın uyğun deyil.

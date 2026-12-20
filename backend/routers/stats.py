@@ -1,10 +1,12 @@
+import os
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ai.schema import STATUS_REJECTED, STATUS_REVIEW, STATUSES
 from backend.db import get_db
-from backend.models import Department, Document, DocumentDepartment
+from backend.models import Assignment, Correction, Department, Document, DocumentDepartment
 from backend.serializers import is_overdue
 
 router = APIRouter()
@@ -33,6 +35,7 @@ def stats(db: Session = Depends(get_db)):
     confs = [d.confidence for d in docs if d.confidence is not None]
     costs = [d.cost_usd for d in all_docs if d.cost_usd is not None]  # junk that reached the AI also cost money
     return {
+        "impact": impact(db, docs),
         "total": total,
         "overdue": sum(1 for d in docs if is_overdue(d)),
         "avg_confidence": round(sum(confs) / len(confs), 3) if confs else None,
@@ -47,4 +50,27 @@ def stats(db: Session = Depends(get_db)):
             {"id": dp.id, "code": dp.code, "name_az": dp.name_az, "count": counts.get(dp.id, 0),
              "co_count": co_counts.get(dp.id, 0)} for dp in depts
         ],
+    }
+
+
+def impact(db: Session, docs: list[Document]) -> dict:
+    """Live figures for the 'effect for the university' block."""
+    threshold = float(os.getenv("CONFIDENCE_THRESHOLD", "0.75"))
+    analysed = [d for d in docs if d.model_used and d.confidence is not None]
+    lat = [d.latency_ms for d in analysed if d.latency_ms]
+    auto = [d for d in analysed if d.confidence >= threshold]
+    decided = list(db.scalars(select(Assignment.followed_ai).where(Assignment.followed_ai.is_not(None))))
+    corrections = len(list(db.scalars(select(Correction.id))))
+    checked = [d for d in analysed if d.ai_department_id and d.status != STATUS_REVIEW]
+    kept = sum(1 for d in checked if d.department_id == d.ai_department_id)
+    return {
+        "analysed": len(analysed),
+        "avg_seconds": round(sum(lat) / len(lat) / 1000, 1) if lat else None,
+        "auto_share": round(len(auto) / len(analysed), 3) if analysed else None,
+        "auto_count": len(auto),
+        "ai_accepted": round(sum(decided) / len(decided), 3) if decided else None,
+        "ai_decisions": len(decided),
+        "dept_kept": round(kept / len(checked), 3) if checked else None,
+        "corrections": corrections,
+        "threshold": threshold,
     }

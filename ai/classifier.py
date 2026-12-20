@@ -31,6 +31,9 @@ def _provider_module(provider: str):
     if provider == "gemini":
         from ai.providers import gemini
         return gemini
+    if provider == "local":
+        from ai.providers import local
+        return local
     raise ValueError(f"Naməlum AI_PROVIDER: {provider}")
 
 
@@ -173,7 +176,8 @@ def classify_document(file_path: str, departments: list[dict], provider: str | N
 
     examples: operator corrections for similar documents, [{"text", "correct", "ai"}] (few-shot).
     With CLAUDE_FAST_MODEL set, the fast model goes first and CLAUDE_MODEL re-reads only what it would send to review."""
-    provider = (provider or os.getenv("AI_PROVIDER") or "claude").lower()
+    from ai import mode
+    provider = (provider or mode.get()).lower()
     threshold = float(os.getenv("CONFIDENCE_THRESHOLD", "0.75"))
     started = time.perf_counter()
     reason = precheck(file_path)

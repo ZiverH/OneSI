@@ -91,6 +91,15 @@ def _log(db: Session, doc: Document, actor: str, action: str, old=None, new=None
                    old_value=None if old is None else str(old), new_value=None if new is None else str(new)))
 
 
+def _local_file(doc: Document) -> Path:
+    """Path of the stored file; restored from the DB copy when the disk lost it (fresh deploy)."""
+    path = ROOT / doc.file_path
+    if not path.exists() and doc.file_data:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(doc.file_data)
+    return path
+
+
 def _create_document(db: Session, name: str, data: bytes, actor: str = ACTOR_OPERATOR,
                      action: str = "Sənəd yükləndi", **source) -> Document:
     ext = Path(name).suffix.lower()
@@ -110,7 +119,7 @@ def _create_document(db: Session, name: str, data: bytes, actor: str = ACTOR_OPE
     except ValueError:  # UPLOAD_DIR outside the project (absolute path); ROOT / abs_path == abs_path
         file_path = str(stored)
     doc = Document(file_path=file_path, original_name=name, mime=mime, status=STATUS_RECEIVED,
-                   file_sha256=hashlib.sha256(data).hexdigest(), **source)
+                   file_sha256=hashlib.sha256(data).hexdigest(), file_data=data, **source)
     db.add(doc)
     db.flush()
     _log(db, doc, actor, action, None, STATUS_RECEIVED)
@@ -194,7 +203,7 @@ def _analyze_and_save(db: Session, doc: Document):
         _copy_duplicate(db, doc, orig)
         return
     departments = _departments(db)
-    path = str(ROOT / doc.file_path)
+    path = str(_local_file(doc))
     examples = _examples(db, path, doc.id)
     db.commit()  # release the sqlite lock while the model works
     res = classify_document(path, departments, examples=[{k: x[k] for k in ("text", "correct", "ai")} for x in examples])
@@ -239,9 +248,13 @@ def upload(file: UploadFile = File(...), db: Session = Depends(get_db)):
 
 
 def _est_cost(n: int) -> tuple[str, float]:
-    model = claude_provider.model_name() if (os.getenv("AI_PROVIDER") or "claude") == "claude" else os.getenv("GEMINI_MODEL") or "gemini"
+    from ai import mode
+    from ai.providers import local
+    if mode.get() == "local":
+        return f"{local.model_name()} (lokal)", 0.0
+    model = claude_provider.model_name() if mode.get() == "claude" else os.getenv("GEMINI_MODEL") or "gemini"
     per = next((v for k, v in COST_PER_DOC.items() if model.startswith(k)), 0.015)
-    fast = fast_model((os.getenv("AI_PROVIDER") or "claude").lower())
+    fast = fast_model(mode.get())
     if fast:  # every document on the fast model, ~15% re-read by the main one
         fast_per = next((v for k, v in COST_PER_DOC.items() if fast.startswith(k)), 0.0011)
         return f"{fast} → {model}", round(n * (fast_per + 0.15 * per), 2)
@@ -418,7 +431,7 @@ def get_document(doc_id: int, db: Session = Depends(get_db)):
     out["text_preview"] = None
     if doc.mime == DOCX_MIME or (doc.mime or "").startswith("text/plain"):
         try:
-            out["text_preview"] = document_text(str(ROOT / doc.file_path))
+            out["text_preview"] = document_text(str(_local_file(doc)))
         except Exception:
             out["text_preview"] = None
     return out
@@ -427,7 +440,7 @@ def get_document(doc_id: int, db: Session = Depends(get_db)):
 @router.get("/{doc_id}/file")
 def get_file(doc_id: int, db: Session = Depends(get_db)):
     doc = _get(db, doc_id)
-    path = ROOT / doc.file_path
+    path = _local_file(doc)
     if not path.exists():
         raise HTTPException(404, "Fayl tapılmadı")
     return FileResponse(path, media_type=doc.mime, filename=doc.original_name, content_disposition_type="inline")

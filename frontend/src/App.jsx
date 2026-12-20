@@ -7,6 +7,7 @@ import DocumentCard from './pages/DocumentCard.jsx'
 import Review from './pages/Review.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Inbox from './pages/Inbox.jsx'
+import AiModeSwitch from './components/AiModeSwitch.jsx'
 import ProfileSwitcher, { useCurrentUser } from './components/ProfileSwitcher.jsx'
 
 const NAV = [
@@ -73,6 +74,7 @@ export default function App() {
             </NavLink>
           ))}
         </nav>
+        <AiModeSwitch />
         <ProfileSwitcher />
         <div className="border-t border-slate-100 px-6 py-3 text-xs text-slate-400">BDU Hakaton · 2026</div>
       </aside>

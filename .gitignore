@@ -18,3 +18,4 @@ data/eval_results*.csv
 data/raw/
 demo/
 data/eval_*.log
+data/ai_mode.json

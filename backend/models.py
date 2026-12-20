@@ -1,8 +1,8 @@
 from datetime import date, datetime
 from typing import Optional
 
-from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text
+from sqlalchemy.orm import Mapped, deferred, mapped_column, relationship
 
 from backend.db import Base
 
@@ -49,6 +49,7 @@ class Document(Base):
     output_tokens: Mapped[Optional[int]] = mapped_column(Integer)
     cost_usd: Mapped[Optional[float]] = mapped_column(Float)
     file_sha256: Mapped[Optional[str]] = mapped_column(String(64), index=True)  # same content = duplicate
+    file_data: Mapped[Optional[bytes]] = deferred(mapped_column(LargeBinary))  # copy in the DB: hosting disks are wiped on redeploy
     error: Mapped[Optional[str]] = mapped_column(Text)
     raw_ai_json: Mapped[Optional[str]] = mapped_column(Text)
     scoring_json: Mapped[Optional[str]] = mapped_column(Text)  # confidence breakdown (ai.scoring)

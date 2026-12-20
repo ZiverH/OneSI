@@ -5,6 +5,7 @@ PRICES = {
     "claude-sonnet-5": (2.00, 10.00),
     "claude-opus-5-5": (4.00, 20.00),
     "claude-opus-5": (5.00, 25.00),
+    "qwen": (0.0, 0.0),  # local model: free
 }
 
 

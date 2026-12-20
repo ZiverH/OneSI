@@ -76,6 +76,9 @@ export const api = {
   forward: (id, items, comment) => postJson(`/documents/${id}/forward`, { items, comment: comment || null }),
   done: (assignmentId) => postJson(`/assignments/${assignmentId}/done`, {}),
   stats: () => request('/stats'),
+  aiMode: () => request('/settings/ai'),
+  setAiMode: (provider) =>
+    request('/settings/ai', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider }) }),
   mailStatus: () => request('/mail/status'),
   mailPoll: () => request('/mail/poll', { method: 'POST' }),
 }

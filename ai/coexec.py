@@ -19,10 +19,11 @@ def from_text(text: str, rules: dict | None = None) -> dict[str, str]:
     rules = rules or load_rules()
     triggers = [norm(t) for t in rules.get("assignment_triggers", [])]
     aliases = {code: [norm(a) for a in names] for code, names in rules.get("unit_aliases", {}).items()}
+    ignore = [norm(x) for x in rules.get("assignment_ignore", [])]
     found: dict[str, str] = {}
     for sentence in re.split(r"(?<=[.;!?])\s+", re.sub(r"\s+", " ", text or "")):  # PDF lines break sentences
         s = norm(sentence)
-        if not any(t in s for t in triggers):
+        if not any(t in s for t in triggers) or any(x in s for x in ignore):
             continue
         for code, names in aliases.items():
             if code not in found and any(a in s for a in names):

@@ -24,7 +24,42 @@ def seed_departments():
             for field in ("name_az", "description_az", "responsible_name", "responsible_contact"):
                 setattr(d, field, row.get(field))
             db.add(d)
+        db.flush()
+        retire_departments(db, {row["code"] for row in data})
         db.commit()
+
+
+# codes removed from departments.json -> where their documents move (structure from the real staff list)
+RETIRED = {"TELEBE": "TEHSIL_SENED"}
+
+
+def retire_departments(db, keep: set[str]):
+    from backend.models import Correction, Document, DocumentDepartment, History
+    by_code = {d.code: d for d in db.scalars(select(Department))}
+    for code, target_code in RETIRED.items():
+        old, target = by_code.get(code), by_code.get(target_code)
+        if not old or code in keep or not target:
+            continue
+        for doc in db.scalars(select(Document).where(Document.department_id == old.id)):
+            doc.department_id = target.id
+            db.add(History(document_id=doc.id, actor="sistem", action="Şöbə strukturu yeniləndi",
+                           old_value=old.name_az, new_value=target.name_az))
+        for doc in db.scalars(select(Document).where(Document.ai_department_id == old.id)):
+            doc.ai_department_id = target.id
+        for c in db.scalars(select(Correction).where(Correction.ai_department_id == old.id)):
+            c.ai_department_id = target.id
+        for c in db.scalars(select(Correction).where(Correction.correct_department_id == old.id)):
+            c.correct_department_id = target.id
+        for link in db.scalars(select(DocumentDepartment).where(DocumentDepartment.department_id == old.id)):
+            doc = db.get(Document, link.document_id)
+            taken = {l.department_id for l in doc.co_links} | {doc.department_id}
+            if target.id in taken:
+                db.delete(link)
+            else:
+                link.department_id = target.id
+        db.flush()
+        db.delete(old)
+        logging.getLogger("onesi").info("department %s retired, documents moved to %s", code, target_code)
 
 
 def add_missing_columns():

@@ -11,6 +11,9 @@ Outputs (all under data/raw/, gitignored because they contain real names):
 
 Run:  python data/build_labels.py
 Re-run after filling executors.csv to regenerate labels.csv (existing mappings are kept).
+The real performer wins over the first executor: if data/raw/staff/employees.csv (ad,soyad,bolme) is present,
+the deepest person in the "İcra üçün" chain whose unit is listed in departments.json "units" gives the label;
+data/raw/staff/inferred.csv (person,department_code,note) covers people missing from the staff list.
 Rows with key "mövzu:<text>" are topic rules: documents whose path/topic/short content contains <text>
 get that department regardless of executor (e.g. "mövzu:akademik məzuniyyət,TELEBE").
 """
@@ -123,6 +126,42 @@ def load_mapping(path: Path) -> dict[str, str]:
         return {r["key"]: r["department_code"].strip() for r in csv.DictReader(fh) if r.get("department_code", "").strip()}
 
 
+def _norm(name: str) -> str:
+    import unicodedata
+    return unicodedata.normalize("NFC", " ".join(name.split()).lower()).replace("ü", "u").replace("i̇", "i")
+
+
+def load_staff() -> dict[str, str]:
+    """person (normalized) -> department code, from the staff list and the inferred list."""
+    import json
+    unit_code = {}
+    for d in json.loads((ROOT / "data" / "departments.json").read_text(encoding="utf-8")):
+        for u in d.get("units", []):
+            unit_code[u.lower()] = d["code"]
+    staff, path = {}, RAW / "staff" / "employees.csv"
+    if path.exists():
+        with path.open(encoding="utf-8-sig", newline="") as fh:
+            for r in csv.DictReader(fh):
+                code = unit_code.get(r["bolme"].strip().lower())
+                if code:
+                    staff.setdefault(_norm(f"{r['ad']} {r['soyad']}"), code)
+    path = RAW / "staff" / "inferred.csv"
+    if path.exists():
+        with path.open(encoding="utf-8-sig", newline="") as fh:
+            for r in csv.DictReader(fh):
+                staff[_norm(r["person"])] = r["department_code"].strip()
+    return staff
+
+
+def performer_code(executors: str, staff: dict[str, str]) -> str:
+    """Code of the deepest forwarded person (not the first executor) whose unit is known."""
+    chain = [x.strip() for x in executors.split(">") if x.strip()]
+    for person in reversed(chain[1:]):
+        if _norm(person) in staff:
+            return staff[_norm(person)]
+    return ""
+
+
 def main():
     if not RAW.exists():
         sys.exit("data/raw/ tapılmadı")
@@ -187,12 +226,18 @@ def main():
             if f"mövzu:{needle}" not in counts:
                 w.writerow([f"mövzu:{needle}", 0, "", code])
 
-    labeled = [r for r in rows if mapping.get(r["key"])]
+    staff = load_staff()
+    by_chain = 0
+    for r in rows:
+        code = "" if r["key"].startswith("mövzu:") else performer_code(r["executors"], staff)
+        by_chain += bool(code)
+        r["label"] = code or mapping.get(r["key"], "")
+    labeled = [r for r in rows if r["label"]]
     with (RAW / "labels.csv").open("w", encoding="utf-8-sig", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["file_name", "true_department_code", "true_doc_type"])
         for r in labeled:
-            w.writerow([r["file_name"], mapping[r["key"]], r["true_doc_type"]])
+            w.writerow([r["file_name"], r["label"], r["true_doc_type"]])
 
     print(f"folders: {len(leaf_dirs)}, documents paired: {len(rows)}, unpaired folders: {len(unpaired)}")
     for d in unpaired[:10]:
@@ -200,6 +245,8 @@ def main():
     print(f"categories: {dict(Counter(r['category'] for r in rows))}")
     print(f"doc types:  {dict(Counter(r['true_doc_type'] for r in rows))}")
     print(f"routing keys: {len(counts)} (with executor: {sum(1 for r in rows if r['first_executor'])} docs)")
+    print(f"staff list: {len(staff)} people mapped to departments; label taken from the forwarding chain: {by_chain} docs")
+    print(f"labels: {dict(Counter(r['label'] for r in labeled).most_common())}")
     print(f"labeled: {len(labeled)} / {len(rows)}  -> fill department_code in data/raw/executors.csv and re-run")
 
 

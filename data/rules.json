@@ -15,16 +15,6 @@
       "ştat vahidi",
       "kadr"
     ],
-    "TELEBE": [
-      "diplom",
-      "arayış",
-      "attestat",
-      "transkript",
-      "yataqxana",
-      "təqaüd",
-      "tələbə bileti",
-      "köçürülmə"
-    ],
     "TEDRIS": [
       "akademik məzuniyyət",
       "təcrübə keçmə",
@@ -35,7 +25,54 @@
       "ekvivalent",
       "dərs cədvəl",
       "tədris planı",
-      "interaktiv dərs"
+      "interaktiv dərs",
+      "köçürülmə"
+    ],
+    "TEHSIL_SENED": [
+      "diplom",
+      "arayış",
+      "attestat",
+      "transkript",
+      "sillabus"
+    ],
+    "QIYABI": [
+      "əlavə təhsil",
+      "ikinci ali təhsil",
+      "təkrar ali təhsil",
+      "qiyabi"
+    ],
+    "MAGISTRATURA": [
+      "magistr dissertasiya"
+    ],
+    "DOKTORANTURA": [
+      "doktorantura",
+      "dissertasiya",
+      "müdafiə şurası",
+      "fəlsəfə doktoru"
+    ],
+    "ELM": [
+      "konfrans",
+      "qrant",
+      "elmi seminar",
+      "elmi məqalə",
+      "kitabxana",
+      "plagiat",
+      "elmi layihə"
+    ],
+    "XARICI": [
+      "xarici tələbə",
+      "əcnəbi",
+      "admission",
+      "applicant",
+      "enquiry",
+      "inquiry",
+      "başvuru",
+      "yüksek lisans"
+    ],
+    "BEYNELXALQ": [
+      "erasmus",
+      "dəvət məktubu",
+      "memorandum"
     ],
     "MALIYYE": [
       "vöen",
@@ -52,37 +89,41 @@
       "prokurorluq",
       "notariat"
     ],
-    "ELM": [
-      "konfrans",
-      "qrant",
-      "doktorantura",
-      "dissertasiya",
-      "elmi seminar",
-      "elmi məqalə",
-      "kitabxana"
-    ],
-    "BEYNELXALQ": [
-      "mübadilə",
-      "exchange",
-      "erasmus",
-      "xarici tələbə",
-      "dəvət məktubu"
-    ],
     "TESERRUFAT": [
       "təmir",
       "satınalma",
       "avadanlıq",
-      "kommunal"
+      "kommunal",
+      "yeməkxana"
     ],
-    "REKTORLUQ": [
+    "HUMANITAR": [
+      "könüllü",
+      "gənclər"
+    ],
+    "SEHERCIK": [
+      "yataqxana"
+    ],
+    "IT": [
+      "parol",
+      "korporativ e-poçt"
+    ],
+    "KARYERA": [
+      "vakansiya",
+      "karyera"
+    ],
+    "MURACIET": [
       "rektorun qəbulu",
       "qəbuluna yazıl"
-    ]
+    ],
+    "REKTORLUQ": []
   },
   "boundaries_az": [
     "Akademik məzuniyyət (əmrlər və ərizələr), akademik və kredit borclarının ləğvi, kreditlərin tanınması — TEDRIS.",
-    "Tələbənin akademik məzuniyyəti İnsan resurslarına aid deyil: HR yalnız əməkdaşların (işçilərin) məzuniyyəti ilə məşğuldur.",
-    "Diplom, arayış, attestat, transkript, qəbul qaydaları barədə sorğular — TELEBE.",
+    "Tələbənin akademik məzuniyyəti İnsan resurslarına aid deyil: HR yalnız əməkdaşların (işçilərin) məsələləri ilə məşğuldur.",
+    "Diplom, diplom əlavəsi, arayış, attestat, transkript — TEHSIL_SENED; qəbul və köçürmə qaydaları barədə yerli tələbələrin sorğuları — TEDRIS.",
+    "Əcnəbilərin (xarici vətəndaşların) qəbul, magistratura, doktorantura, təqaüd sorğuları və əcnəbi tələbənin BDU-da mübadilə proqramı barədə sualları — XARICI; xarici universitetlərlə əməkdaşlıq, sazişlər, BDU tələbələrinin xaricə mübadiləsi — BEYNELXALQ.",
+    "Doktorantura, dissertasiya müdafiəsi, müdafiə şuraları — DOKTORANTURA; konfrans, qrant, elmi əməkdaşlıq, kitabxana — ELM.",
+    "Vətəndaşın rektorun qəbuluna yazılmaq istəyi və ümumi şikayətləri — MURACIET; dövlət orqanlarının rəsmi məktubları — REKTORLUQ.",
     "Əməkdaşların ezamiyyəti, işdən azad olunması, ödənişsiz məzuniyyəti — HR."
   ],
   "assignment_triggers": [
@@ -110,11 +151,24 @@
     "TEDRIS": [
       "tədrisin təşkili",
       "tədris şöbəsi",
-      "tədris-metodiki"
+      "tədris-metodiki",
+      "tədris prosesinin"
     ],
-    "TELEBE": [
-      "tələbə işləri",
-      "tələbələrlə iş"
+    "TEHSIL_SENED": [
+      "təhsil sənədləri"
+    ],
+    "QIYABI": [
+      "qiyabi və əlavə təhsil",
+      "əlavə təhsil şöbəsi"
+    ],
+    "MAGISTRATURA": [
+      "magistratura şöbəsi"
+    ],
+    "DOKTORANTURA": [
+      "doktorantura şöbəsi"
+    ],
+    "XARICI": [
+      "xarici tələbələrlə iş"
     ],
     "BEYNELXALQ": [
       "beynəlxalq əlaqələr",
@@ -122,22 +176,48 @@
     ],
     "ELM": [
       "elm şöbəsi",
+      "elmi-təşkilati",
       "elmi tədqiqatlar",
       "elm və innovasiya"
     ],
     "HUQUQ": [
       "hüquq şöbəsi",
+      "hüquq sektoru",
       "hüquq departamenti",
       "hüquqşünas"
     ],
     "TESERRUFAT": [
       "təsərrüfat",
-      "təminat şöbəsi"
+      "təminat şöbəsi",
+      "maddi-texniki təchizat",
+      "təmir-tikinti"
+    ],
+    "HUMANITAR": [
+      "humanitar məsələlər",
+      "gənclər siyasəti"
+    ],
+    "SEHERCIK": [
+      "tələbə şəhərciyi"
+    ],
+    "IT": [
+      "informasiya texnologiyaları mərkəzi",
+      "rəqəmsallaşma"
+    ],
+    "KARYERA": [
+      "karyera və məzunlarla"
+    ],
+    "MURACIET": [
+      "sənədlər və müraciətlərlə",
+      "müraciətlərlə iş"
     ],
     "REKTORLUQ": [
       "rektorluq",
       "rektor aparatı"
     ]
   },
-  "_comment_assignment": "Həmicraçılar: sənəddə 'X, Y bu əmrdən irəli gələn məsələləri həll etsin' kimi tapşırıq cümləsində adı çəkilən bölmələr. unit_aliases — bölmə adlarının variantları (kiçik hərflə)."
+  "_comment_assignment": "Həmicraçılar: sənəddə 'X, Y bu əmrdən irəli gələn məsələləri həll etsin' kimi tapşırıq cümləsində adı çəkilən bölmələr. unit_aliases — bölmə adlarının variantları (kiçik hərflə). assignment_ignore — bu ifadələr olan cümlələr (məs. əmrin surətlərinin göndərilməsi) həmicraçı sayılmır.",
+  "assignment_ignore": [
+    "göndərilmə siyahısına",
+    "surətinin çatdırılmasını"
+  ]
 }

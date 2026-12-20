@@ -34,7 +34,9 @@ export default function Dashboard() {
   if (error) return <ErrorBox message={error} onRetry={load} />
   if (!stats) return <Loading />
 
-  const byDept = (stats.by_department || []).map((d) => ({ name: d.name_az || d.code, count: d.count || 0 }))
+  const byDept = (stats.by_department || [])
+    .map((d) => ({ name: d.name_az || d.code, count: d.count || 0 }))
+    .sort((a, b) => b.count - a.count)
   const byStatus = STATUSES.map((s) => ({ name: s, value: stats.by_status?.[s] || 0 }))
   const hasStatus = byStatus.some((s) => s.value > 0)
 
@@ -65,13 +67,13 @@ export default function Dashboard() {
           {byDept.length === 0 ? (
             <p className="py-10 text-center text-sm text-slate-500">Məlumat yoxdur</p>
           ) : (
-            <ResponsiveContainer width="100%" height={340}>
+            <ResponsiveContainer width="100%" height={Math.max(340, byDept.length * 26)}>
               <BarChart data={byDept} layout="vertical" margin={{ left: 10, right: 20 }}>
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
                 <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: '#64748b' }} />
-                <YAxis type="category" dataKey="name" width={150} tick={{ fontSize: 12, fill: '#334155' }} />
+                <YAxis type="category" dataKey="name" width={240} interval={0} tick={{ fontSize: 11, fill: '#334155' }} />
                 <Tooltip formatter={(v) => [v, 'Sənəd']} cursor={{ fill: '#f1f5f9' }} />
-                <Bar dataKey="count" fill="#2563eb" radius={[0, 4, 4, 0]} barSize={18} />
+                <Bar dataKey="count" fill="#2563eb" radius={[0, 4, 4, 0]} barSize={16} />
               </BarChart>
             </ResponsiveContainer>
           )}

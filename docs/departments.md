@@ -1,47 +1,57 @@
-# Şöbələr və məsul şəxslər
+# Şöbələr (BDU-nun real bölmələri)
 
-Sxem BDU-nun real sənəd dövriyyəsi kartları əsasında tərtib edilib (`data/raw`, 239 sənəd): sənədin «İcra üçün» dərkənarı ilə kimə göndərildiyi.
-«Şəxs → şöbə» əlaqəsi sənədlərin mövzusuna görə bizim ehtimalımızdır (TELEBE istisna — komanda qərarı). Şəxslərin vəzifələri yoxlanılmayıb — təşkilatçılarla dəqiqləşdirilməlidir.
+Struktur BDU-nun əməkdaşlar siyahısı (306 nəfər, 170 bölmə) və real sənəd dövriyyəsi kartları əsasında qurulub (`data/raw`, 239 sənəd).
+Sistem sənədi bölməyə göndərir: kartdakı «İcra üçün» zəncirində sənədi faktiki icra edən sonuncu şəxsin bölməsi.
+Siyahıda olmayan şəxslər üçün bölmə sənədlərin mövzusuna görə ehtimal edilib (`data/raw/staff/inferred.csv`) — təşkilatçılarla dəqiqləşdirilməlidir.
 
 Şöbə kodları `data/departments.json` ilə eynidir; süni intellekt icraçını bu kodlara görə seçir.
+Hər koda real bölmələr bağlanıb (`units`), məsələn Təsərrüfat şöbəsinə təmir-tikinti, abadlıq və maddi-texniki təchizat sektorları da daxildir.
 
 ## Sənədin marşrutu
 
 ```
 Daxil olan sənəd
   → qeydiyyat (dəftərxana)
-  → Rektor: Məleykə Abbaszadə  («İcra üçün» dərkənarı)
-      ├─ REKTORLUQ   Rektorluq              Ləman Əliyeva
-      ├─ TEDRIS      Tədris şöbəsi          — (kartdakı «Tədris» növünə görə)
-      ├─ TELEBE      Tələbə işləri          Elçin Məmmədov
-      ├─ MALIYYE     Maliyyə şöbəsi         Mirzə Mirzəyev
-      ├─ HR          İnsan resursları       Məhluqə Əfəndiyeva
-      ├─ HUQUQ       Hüquq şöbəsi           — məlumat yoxdur
-      ├─ ELM         Elm şöbəsi             Hüseyn Məmmədov (+4)
-      ├─ BEYNELXALQ  Beynəlxalq əlaqələr    Nigar Seyidli (+2)
-      └─ TESERRUFAT  Təsərrüfat şöbəsi      — məlumat yoxdur
+  → Rektor («İcra üçün» dərkənarı) → prorektor / mərkəz rəhbəri
+      → icraçı bölmə  ← sistem sənədi birbaşa bura göndərir
 ```
+
+Nümunə: diplomun dublikatı haqqında ərizə əvvəllər Rektor → Tədris mərkəzinin rəhbəri → Təhsil sənədləri şöbəsi yolunu keçirdi.
+Sistem onu dərhal **Təhsil sənədləri və elektron məlumatlar şöbəsinə** göndərir — iki ötürmə addımı qısalır.
 
 ## Cədvəl
 
-| Kod | Şöbə | Sənədləri alan şəxslər | Sənəd sayı | Sənədlərin mövzusu |
+| Kod | Bölmə | Daxil olan real bölmələr | Arxivdə sənəd | Sənədlərin mövzusu |
 |---|---|---|---|---|
-| HR | İnsan resursları | Məhluqə Əfəndiyeva; «Kadr» növlü əmrlər | 98 + 20 | işdən azadolma, məzuniyyətlər, ezamiyyətlər, işə qəbul |
-| TELEBE | Tələbə işləri | Elçin Məmmədov | 36 | diplom, arayış, attestat, transkript, qəbul |
-| BEYNELXALQ | Beynəlxalq əlaqələr | Nigar Seyidli, Rauf Həsənov, Şahin Pənahov | 27 + 2 + 1 | əcnəbi tələbələr, mübadilə, dəvətlər |
-| TEDRIS | Tədris şöbəsi | «Tədris» növlü əmrlər; xidməti məlumatlar | 36 | kreditlərin tanınması, akademik borcların ləğvi, akademik məzuniyyət, təcrübə, interaktiv dərslər |
-| ELM | Elm şöbəsi | Hüseyn Məmmədov, Nigar İsmayılova, Mirnamik Bəşirov, İsmət Bayramov, Yeganə Əliyeva | 6 + 2 + 1 + 1 + 1 | konfranslar, əməkdaşlıq, doktorantura, kitabxana |
-| MALIYYE | Maliyyə şöbəsi | Mirzə Mirzəyev | 5 | müavinətlər, ödənişlər |
-| REKTORLUQ | Rektorluq | Ləman Əliyeva | 3 | rektorun qəbuluna yazılma |
-| HUQUQ | Hüquq şöbəsi | — | 0 | məlumatlarda sənəd yoxdur |
-| TESERRUFAT | Təsərrüfat şöbəsi | — | 0 | məlumatlarda sənəd yoxdur |
+| HR | İnsan resursları şöbəsi | İnsan resursları şöbəsi | 118 | işdən azadolma, məzuniyyətlər, ezamiyyətlər, kadr əmrləri |
+| TEDRIS | Tədrisin təşkili və idarə olunması mərkəzi | + Tədris prosesinin təşkili / idarə olunması şöbələri, Tədrisin idarə edilməsi sektoru | 45 | kreditlərin tanınması, borcların ləğvi, akademik məzuniyyət, təcrübə, qəbul və köçürmə qaydaları |
+| XARICI | Xarici tələbələrlə iş şöbəsi | Xarici tələbələrlə iş şöbəsi | 27 | əcnəbilərin qəbulu, magistratura, mübadilə sorğuları (ingilis, türk dillərində) |
+| TEHSIL_SENED | Təhsil sənədləri və elektron məlumatlar şöbəsi | Təhsil sənədləri və elektron məlumatlar şöbəsi | 23 | diplom, dublikat, arayış, attestat, transkript |
+| ELM | Elmi-təşkilati şöbə | + Elmi fəaliyyətin təşkili və innovasiyalar mərkəzi, Elektron kitabxana, Antiplagiat komissiyası | 7 | konfranslar, əməkdaşlıq təklifləri, kitabxana, plagiat |
+| BEYNELXALQ | Beynəlxalq əlaqələr şöbəsi | Beynəlxalq əlaqələr şöbəsi | 4 | mübadilə proqramları, xarici universitetlərlə əməkdaşlıq |
+| QIYABI | Qiyabi və Əlavə təhsil şöbəsi | Qiyabi və Əlavə təhsil şöbəsi | 4 | əlavə təhsil, ikinci ali təhsil |
+| DOKTORANTURA | Doktorantura şöbəsi | + FD 2.51 Dissertasiya şurası | 3 | doktoranturaya qəbul, xitam, müdafiə şurası |
+| MALIYYE | Maliyyə şöbəsi | + Mühasibat uçotu və hesabatı şöbəsi | 3 | müavinətlər, ödənişlər |
+| MURACIET | Sənədlər və müraciətlərlə iş şöbəsi | + Müraciətlərlə iş sektoru, Dəftərxana, Arxiv | 3 | rektorun qəbuluna yazılma, vətəndaş müraciətləri |
+| TESERRUFAT | Təsərrüfat şöbəsi | + Təmir-tikinti, Abadlıq və təmizlik, Maddi-texniki təchizat, Nəqliyyat | 1 | xidmət təklifləri, təmir, satınalma |
+| HUMANITAR | Humanitar məsələlər və gənclər siyasəti şöbəsi | eyni | 1 | tələbə və gənclər layihələri |
+| REKTORLUQ | Rəhbərlik (Rektorluq) | Rəhbərlik | 0 | dövlət orqanlarının məktubları, strateji məsələlər |
+| MAGISTRATURA | Magistratura şöbəsi | eyni | 0 | yerli abituriyentlərin magistraturaya qəbulu |
+| HUQUQ | Hüquq sektoru | eyni | 0 | müqavilələr, iddialar, məhkəmə sənədləri |
+| SEHERCIK | Tələbə şəhərciyi | eyni | 0 | yataqxana |
+| IT | İnformasiya texnologiyaları mərkəzi | + Rəqəmsallaşma şöbəsi, İT və proqramlaşdırma şöbəsi | 0 | hesablar, parollar, sayt, şəbəkə |
+| KARYERA | Karyera və Məzunlarla İş Mərkəzi | + Məzunlarla iş şöbəsi | 0 | vakansiyalar, məzunlar |
+
+Arxivdə sənədi olmayan bölmələr də siyahıdadır: süni intellekt onları təsvirə görə seçə bilir (məsələn, yataqxana haqqında ərizə → Tələbə şəhərciyi).
+Fakültələr və kafedralar (təxminən 130 bölmə) hələ ayrıca kod deyil.
 
 ## Nişanlama qaydaları
 
-`eval.py` üçün nişanlar `data/build_labels.py` skripti ilə `data/raw/executors.csv` faylından qurulur (git-də deyil):
+`eval.py` üçün nişanlar `data/build_labels.py` skripti ilə qurulur (fayllar git-də deyil, real adlar var):
 
-- icraçı → şöbə kodu (yuxarıdakı cədvəl);
-- mövzu qaydası `mövzu:akademik məzuniyyət` → TEDRIS, icraçıdan asılı olmayaraq (kartlarda bu əmrlər «Tədris» növlüdür).
+1. mövzu qaydası `mövzu:akademik məzuniyyət` → TEDRIS (kartlarda bu əmrlər «Tədris» növlüdür);
+2. «İcra üçün» zəncirində ən sonuncu şəxs, kimin bölməsi `data/raw/staff/employees.csv` siyahısında var və `units` ilə koda bağlanıb;
+3. olmasa — birinci icraçının kodu (`data/raw/executors.csv`) və ya sənəd növü (`növ:Kadr` → HR, `növ:Tədris` → TEDRIS).
 
-Şöbəni dəyişmək üçün: `data/raw/executors.csv` faylında `department_code` sütununu düzəldin və `python data/build_labels.py` əmrini yenidən işə salın.
-Şöbələr arasındakı sərhəd dəyişirsə, `data/departments.json` faylındakı təsviri də düzəldin, əks halda süni intellekt köhnə təsvirə əsasən seçəcək.
+Bölmə dəyişirsə: `data/departments.json` faylında `units` və təsviri düzəldin, sonra `python data/build_labels.py`.
+Şöbələr arasındakı sərhəd dəyişirsə, təsviri və `data/rules.json` faylındakı `boundaries_az` qaydalarını da düzəldin, əks halda süni intellekt köhnə təsvirə əsasən seçəcək.

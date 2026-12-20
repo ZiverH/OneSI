@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from ai.schema import STATUS_REJECTED, STATUS_REVIEW, STATUSES
 from backend.db import get_db
-from backend.models import Assignment, Correction, Department, Document, DocumentDepartment
+from backend.models import Assignment, Correction, Department, Document, DocumentDepartment, History
 from backend.serializers import is_overdue
 
 router = APIRouter()
@@ -61,6 +61,7 @@ def impact(db: Session, docs: list[Document]) -> dict:
     auto = [d for d in analysed if d.confidence >= threshold]
     decided = list(db.scalars(select(Assignment.followed_ai).where(Assignment.followed_ai.is_not(None))))
     corrections = len(list(db.scalars(select(Correction.id))))
+    learned = len(set(db.scalars(select(History.document_id).where(History.action == "Əvvəlki düzəlişlərdən öyrəndi"))))
     checked = [d for d in analysed if d.ai_department_id and d.status != STATUS_REVIEW]
     kept = sum(1 for d in checked if d.department_id == d.ai_department_id)
     return {
@@ -72,5 +73,6 @@ def impact(db: Session, docs: list[Document]) -> dict:
         "ai_decisions": len(decided),
         "dept_kept": round(kept / len(checked), 3) if checked else None,
         "corrections": corrections,
+        "learned_docs": learned,
         "threshold": threshold,
     }

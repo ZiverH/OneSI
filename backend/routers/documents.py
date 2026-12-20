@@ -127,6 +127,9 @@ def _stems(text: str) -> set[str]:
     return {w[:6] for w in re.findall(r"\w+", norm(text)) if len(w) >= 4}
 
 
+MIN_SIMILARITY = 0.08  # below this a past correction is noise for the model, not a lesson
+
+
 def _examples(db: Session, path: str, exclude_id: int, limit: int = 3) -> list[dict]:
     """Operator corrections most similar to this document, as few-shot examples for the prompt."""
     rows = db.execute(
@@ -145,8 +148,10 @@ def _examples(db: Session, path: str, exclude_id: int, limit: int = 3) -> list[d
         seen.add(d.id)
         t = _stems(desc)
         sim = len(words & t) / len(words | t) if words and t else 0.0
+        if sim < MIN_SIMILARITY:
+            continue
         scored.append((sim, -i, {"text": desc[:300], "correct": codes[corr.correct_department_id],
-                                  "ai": codes.get(corr.ai_department_id)}))
+                                  "ai": codes.get(corr.ai_department_id), "doc_id": d.id, "sim": round(sim, 2)}))
     scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
     return [x[2] for x in scored[:limit]]
 
@@ -192,9 +197,13 @@ def _analyze_and_save(db: Session, doc: Document):
     path = str(ROOT / doc.file_path)
     examples = _examples(db, path, doc.id)
     db.commit()  # release the sqlite lock while the model works
-    res = classify_document(path, departments, examples=examples)
+    res = classify_document(path, departments, examples=[{k: x[k] for k in ("text", "correct", "ai")} for x in examples])
     db.refresh(doc)
     _apply_result(db, doc, res, {d["code"]: d["id"] for d in departments})
+    if examples and doc.model_used and not doc.error:
+        _log(db, doc, ACTOR_AI, "Əvvəlki düzəlişlərdən öyrəndi", None,
+             "; ".join(f"№{x['doc_id']} → {x['correct']} (oxşarlıq {int(x['sim'] * 100)}%)" for x in examples))
+        db.commit()
 
 
 def _analyze_background(doc_id: int):

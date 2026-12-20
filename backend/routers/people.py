@@ -238,8 +238,8 @@ def forward(doc_id: int, body: ForwardIn, user: User = Depends(current_user), db
     main_purpose = pairs[0][1]
 
     main = targets[0]
-    if main_purpose == P_EXEC and main.department_id and user.role == "rector" \
-            and main.department_id != doc.department_id:
+    if main_purpose == P_EXEC and main.department_id and main.department_id != doc.department_id \
+            and (user.role == "rector" or (user.role == "head" and main.department_id != user.department_id)):
         old = doc.department
         doc.department_id = main.department_id
         db.add(History(document_id=doc_id, actor=user.full_name, action="Şöbə dəyişdirildi",

@@ -32,14 +32,13 @@ function Impact({ s }) {
     <div className="mb-6 rounded-2xl bg-gradient-to-br from-blue-700 to-blue-900 p-6 text-white shadow-md">
       <h2 className="text-lg font-semibold">Universitet üçün effekt</h2>
       <p className="text-sm text-blue-200">Sistemin real iş göstəriciləri — bazadan canlı hesablanır</p>
-      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Effect value={m.analysed} label="Sİ ilə təhlil edilmiş sənəd" note={s.rejected ? `+${s.rejected} lazımsız sənəd süzüldü` : null} />
-        <Effect value={m.avg_seconds != null ? `${m.avg_seconds} san` : '—'} label="Bir sənədin təhlili" note="oxu, sahələr, bölmə, xülasə" />
-        <Effect value={s.cost_per_doc != null ? `${(s.cost_per_doc * 100).toFixed(2)}¢` : '—'} label="Bir sənədin qiyməti"
-          note={s.cost_total != null ? `cəmi $${s.cost_total.toFixed(2)}` : null} />
         <Effect value={pct(m.auto_share)} label="Avtomatik yönləndirildi" note={`${m.auto_count} sənəd, əminlik ≥ ${Math.round(m.threshold * 100)}%`} />
         <Effect value={m.ai_accepted != null ? pct(m.ai_accepted) : pct(m.dept_kept)} label="Əməkdaşlar Sİ ilə razılaşdı"
           note={m.ai_accepted != null ? `${m.ai_decisions} göndərişdən` : `${m.corrections} düzəliş`} />
+        <Effect value={m.corrections} label="Sİ-nin öyrəndiyi düzəliş"
+          note={m.learned_docs ? `${m.learned_docs} yeni sənəddə istifadə olundu` : 'oxşar sənədlərdə nümunə kimi istifadə olunur'} />
       </div>
     </div>
   )
@@ -86,11 +85,6 @@ export default function Dashboard() {
         <Kpi label="Orta əminlik" value={pct(stats.avg_confidence)} />
         <Kpi label="Yoxlamada olanların payı" value={pct(stats.review_share)} tone="text-amber-600" to="/review" />
         <Kpi label="Bir neçə şöbəyə" value={stats.multi_department ?? 0} tone="text-blue-700" />
-        <Kpi
-          label={`Sİ xərci / sənəd${stats.cost_docs ? ` (${stats.cost_docs} sənəd)` : ''}`}
-          value={stats.cost_per_doc != null ? `${(stats.cost_per_doc * 100).toFixed(2)}¢` : '—'}
-          tone="text-emerald-700"
-        />
         <Kpi label="Rədd edilmiş (lazımsız)" value={stats.rejected ?? 0} tone="text-zinc-500" to={'/documents?status=' + encodeURIComponent('Rədd edildi')} />
       </div>
 

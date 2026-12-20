@@ -44,7 +44,6 @@ export default function App() {
       <aside className="fixed inset-y-0 left-0 flex w-64 flex-col border-r border-slate-200 bg-white">
         <div className="border-b border-slate-100 px-6 py-5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-lg font-bold text-white">O</div>
             <span className="text-xl font-bold tracking-tight text-slate-900">OneSI</span>
           </div>
           <p className="mt-2 text-xs leading-snug text-slate-500">Sənədlərin süni intellektlə yönləndirilməsi</p>

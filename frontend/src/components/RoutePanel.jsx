@@ -30,7 +30,7 @@ function Colleagues({ user, onPick }) {
   const open = () => list || api.users('', user.department.id).then(setList)
   return (
     <select value={user.id} onFocus={open} onMouseDown={open} onChange={(e) => onPick(list.find((u) => u.id === Number(e.target.value)))}
-      className="max-w-[11rem] rounded border border-slate-200 bg-white px-1 py-0.5 text-xs text-slate-600" title="Eyni bölmədən başqa əməkdaş seçin">
+      className="max-w-[16rem] rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm font-medium text-slate-900" title="Eyni bölmədən başqa əməkdaş seçin">
       {(list || [user]).map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
     </select>
   )
@@ -132,21 +132,21 @@ export default function RoutePanel({ docId, onChange }) {
 
       {data.can_forward ? (
         <div className="mt-4 space-y-2">
-          <div className="text-xs font-semibold text-slate-500">Kimə göndərilsin</div>
+          <div className="text-sm font-semibold text-slate-600">Kimə göndərilsin</div>
           {rows.map((r, i) => (
-            <div key={r.user.id + '-' + i} className="flex flex-wrap items-center gap-2 rounded-md px-2 py-1 hover:bg-slate-50">
-              <input type="checkbox" checked={r.checked} onChange={() => update(i, { checked: !r.checked })} />
+            <div key={r.user.id + '-' + i} className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-100 px-3 py-2 hover:bg-slate-50">
+              <input type="checkbox" className="h-4 w-4" checked={r.checked} onChange={() => update(i, { checked: !r.checked })} />
               {r.ai ? (
                 <Colleagues user={r.user} onPick={(u) => u && update(i, { user: u, checked: true })} />
               ) : (
-                <span className="text-sm text-slate-900">{r.user.full_name}</span>
+                <span className="text-sm font-medium text-slate-900">{r.user.full_name}</span>
               )}
-              <span className="truncate text-xs text-slate-500">{r.user.unit_name}</span>
+              <span className="truncate text-sm text-slate-500">{r.user.unit_name}</span>
               <select value={r.purpose} onChange={(e) => update(i, { purpose: e.target.value })}
-                className="ml-auto rounded border border-slate-200 px-1 py-0.5 text-xs">
+                className="ml-auto rounded-md border border-slate-300 px-2 py-1.5 text-sm">
                 {PURPOSES.map((p) => <option key={p}>{p}</option>)}
               </select>
-              {r.ai && <span className="rounded bg-blue-100 px-1.5 text-[10px] font-semibold text-blue-700">Sİ</span>}
+              {r.ai && <span className="rounded bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-700">Sİ</span>}
             </div>
           ))}
           <input value={other} onChange={(e) => setOther(e.target.value)} placeholder="Başqa əməkdaş axtar..."

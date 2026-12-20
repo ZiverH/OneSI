@@ -47,7 +47,8 @@ def _file_blocks(f: LoadedFile) -> list[dict]:
     return blocks
 
 
-def call(f: LoadedFile, system, messages_text: list[str], model: str | None = None) -> tuple[str, str, dict]:
+def call(f: LoadedFile, system, messages_text: list[str], model: str | None = None,
+         effort: str | None = None) -> tuple[str, str, dict]:
     """Returns (raw_text, model_used, usage). system: str or [static, dynamic]; the static part is cached. messages_text[0] goes with the file; the rest are retry hints."""
     content = [*_file_blocks(f), {"type": "text", "text": messages_text[0]}]
     messages = [{"role": "user", "content": content}]
@@ -59,7 +60,7 @@ def call(f: LoadedFile, system, messages_text: list[str], model: str | None = No
     if model in ("claude-sonnet-5-5", "claude-opus-5-5", "claude-opus-5", "claude-fable-5-2", "claude-fable-5-1"):
         kwargs = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
 
-    effort = effort_for(model)
+    effort = effort or effort_for(model)
     if effort:
         kwargs["output_config"] = {"effort": effort}
     response = _get_client().beta.messages.create(

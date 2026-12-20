@@ -70,7 +70,7 @@ def _rejected(reason: str, model: str, started: float, error: str | None = None)
 
 
 def _one_pass(file_path: str, departments: list[dict], provider: str, examples, model_override: str | None,
-              threshold: float, started: float) -> dict:
+              threshold: float, started: float, effort: str | None = None) -> dict:
     """One model call (plus one retry on invalid JSON), checked against rules. Never raises."""
     model = model_override or provider
     raw = ""
@@ -83,7 +83,10 @@ def _one_pass(file_path: str, departments: list[dict], provider: str, examples, 
         prompts = [USER_INSTRUCTION]
         last_error = ""
         for attempt in range(2):
-            out = mod.call(f, system, prompts, model=model_override) if model_override else mod.call(f, system, prompts)
+            kw = {"model": model_override} if model_override else {}
+            if effort and provider == "claude":
+                kw["effort"] = effort
+            out = mod.call(f, system, prompts, **kw)
             raw, model = out[0], out[1]
             for k, v in (out[2] if len(out) > 2 else {}).items():
                 usage[k] = usage.get(k, 0) + v
@@ -149,7 +152,15 @@ def fast_model(provider: str) -> str | None:
         return None
     fast = (os.getenv("CLAUDE_FAST_MODEL") or "").strip()
     main = (os.getenv("CLAUDE_MODEL") or "claude-sonnet-5-5").strip()
-    return fast if fast and fast != main else None
+    if not fast:
+        return None
+    # the same model can be both tiers: a quick read (CLAUDE_FAST_EFFORT) and a deeper one (CLAUDE_EFFORT)
+    return fast if fast != main or _effort("CLAUDE_FAST_EFFORT") != _effort("CLAUDE_EFFORT") else None
+
+
+def _effort(var: str) -> str | None:
+    v = (os.getenv(var) or "").strip().lower()
+    return v if v in ("low", "medium", "high", "xhigh", "max") else None
 
 
 def _add(a, b):
@@ -171,10 +182,12 @@ def classify_document(file_path: str, departments: list[dict], provider: str | N
         return _rejected(reason, "ilkin yoxlama", started)
 
     fast = fast_model(provider)
-    result = _one_pass(file_path, departments, provider, examples, fast, threshold, started)
+    result = _one_pass(file_path, departments, provider, examples, fast, threshold, started,
+                       effort=_effort("CLAUDE_FAST_EFFORT") if fast else None)
     if fast and result["status"] == STATUS_REVIEW:
         first = result
-        second = _one_pass(file_path, departments, provider, examples, None, threshold, started)
+        second = _one_pass(file_path, departments, provider, examples, None, threshold, started,
+                           effort=_effort("CLAUDE_EFFORT"))
         if second.get("error") and not first.get("error"):
             result = first  # the strong model failed: keep the fast model's answer
             result.setdefault("scoring", {}).setdefault("notes", []).append("Güclü model cavab vermədi")
@@ -185,7 +198,10 @@ def classify_document(file_path: str, departments: list[dict], provider: str | N
             "confidence": first.get("confidence"), "review_reasons": (first.get("scoring") or {}).get("review_reasons") or [],
         }
         if result is second:
-            result["model_used"] = f"{first.get('model_used')} → {second.get('model_used')}"
+            a, b = first.get("model_used"), second.get("model_used")
+            if a == b:  # same model, deeper second read
+                a, b = f"{a} ({_effort('CLAUDE_FAST_EFFORT')})", f"{_effort('CLAUDE_EFFORT')}"
+            result["model_used"] = f"{a} → {b}"
             for k in ("input_tokens", "output_tokens", "cost_usd"):
                 result[k] = _add(first.get(k), second.get(k))
             if result.get("cost_usd") is not None:

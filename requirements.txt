@@ -12,3 +12,4 @@ pypdf
 pillow
 rarfile
 reportlab
+httpx

@@ -2,8 +2,6 @@
 import io
 import os
 
-import httpx
-
 from ai.files import LoadedFile
 
 
@@ -17,6 +15,8 @@ def _url() -> str:
 
 def available() -> bool:
     try:
+        import httpx
+
         tags = httpx.get(f"{_url()}/api/tags", timeout=2).json()
         return any(m.get("name") == model_name() for m in tags.get("models", []))
     except Exception:
@@ -46,6 +46,8 @@ def call(f: LoadedFile, system, messages_text: list[str], model: str | None = No
         "messages": [{"role": "system", "content": system},
                      {"role": "user", "content": f"<document>\n{text}\n</document>\n\n" + "\n\n".join(messages_text)}],
     }
+    import httpx
+
     r = httpx.post(f"{_url()}/api/chat", json=body, timeout=600).json()
     if "error" in r:
         raise RuntimeError(r["error"])

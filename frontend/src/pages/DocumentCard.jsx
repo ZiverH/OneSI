@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import RoutePanel from '../components/RoutePanel.jsx'
 import { Link, useParams } from 'react-router-dom'
 import { api, fileUrl, STATUSES } from '../api.js'
 import { dash, fmtDateTime } from '../format.js'
@@ -140,6 +141,7 @@ export default function DocumentCard({ onChange }) {
         </Card>
 
         <div className="space-y-6">
+          <RoutePanel docId={doc.id} onChange={() => { load(); onChange?.() }} />
           <Card title="Süni intellektin təhlili">
             <DocumentFields doc={doc} />
             {doc.ai_department && doc.ai_department_id !== doc.department_id && (

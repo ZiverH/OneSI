@@ -9,8 +9,8 @@ from sqlalchemy import inspect, select, text
 
 from backend.db import ROOT, Base, SessionLocal, engine
 from backend.models import Department
-from backend import mail_intake
-from backend.routers import departments, documents, mail, stats
+from backend import mail_intake, staff
+from backend.routers import departments, documents, mail, people, stats
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
@@ -92,6 +92,7 @@ Base.metadata.create_all(engine)
 add_missing_columns()
 backfill_hashes()
 seed_departments()
+staff.seed_users(SessionLocal)
 
 app = FastAPI(title="OneSI API")
 app.add_middleware(
@@ -104,6 +105,7 @@ app.include_router(documents.router)
 app.include_router(departments.router)
 app.include_router(stats.router)
 app.include_router(mail.router)
+app.include_router(people.router)
 
 
 @app.on_event("startup")

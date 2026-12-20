@@ -1,0 +1,10 @@
+[
+  {"full_name": "Rektor (demo)", "unit_name": "Rəhbərlik", "role": "rector"},
+  {"full_name": "Qeydiyyatçı (demo)", "unit_name": "Sənədlər və müraciətlərlə iş şöbəsi", "role": "registrar"},
+  {"full_name": "HR rəhbəri (demo)", "unit_name": "İnsan resursları şöbəsi", "role": "head"},
+  {"full_name": "HR əməkdaşı (demo)", "unit_name": "İnsan resursları şöbəsi", "role": "employee"},
+  {"full_name": "Tədris mərkəzinin rəhbəri (demo)", "unit_name": "Tədrisin təşkili və idarə olunması mərkəzi", "role": "head"},
+  {"full_name": "Təhsil sənədləri rəhbəri (demo)", "unit_name": "Təhsil sənədləri və elektron məlumatlar şöbəsi", "role": "head"},
+  {"full_name": "Maliyyə rəhbəri (demo)", "unit_name": "Maliyyə şöbəsi", "role": "head"},
+  {"full_name": "Xarici tələbələr rəhbəri (demo)", "unit_name": "Xarici tələbələrlə iş şöbəsi", "role": "head"}
+]

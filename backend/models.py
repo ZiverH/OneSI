@@ -114,3 +114,35 @@ class Correction(Base):
     correct_department_id: Mapped[int] = mapped_column(ForeignKey("departments.id"))
     comment: Mapped[Optional[str]] = mapped_column(Text)
     at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class User(Base):
+    """Employee profile. role: rector | registrar | head | employee."""
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    full_name: Mapped[str] = mapped_column(String(200), index=True)
+    unit_name: Mapped[Optional[str]] = mapped_column(String(300))
+    department_id: Mapped[Optional[int]] = mapped_column(ForeignKey("departments.id"))
+    role: Mapped[str] = mapped_column(String(20), default="employee")
+
+    department: Mapped[Optional[Department]] = relationship()
+
+
+class Assignment(Base):
+    """One forwarding step: from_user sends the document to to_user (like «İcra üçün» in the DMS card)."""
+    __tablename__ = "assignments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("documents.id"), index=True)
+    from_user_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"))
+    to_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    purpose: Mapped[str] = mapped_column(String(100))
+    comment: Mapped[Optional[str]] = mapped_column(Text)
+    followed_ai: Mapped[Optional[bool]] = mapped_column(default=None)
+    at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    done_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+
+    from_user: Mapped[Optional[User]] = relationship(foreign_keys=[from_user_id])
+    to_user: Mapped[User] = relationship(foreign_keys=[to_user_id])
+    document: Mapped[Document] = relationship()

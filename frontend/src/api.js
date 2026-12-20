@@ -1,3 +1,5 @@
+import { getUser } from './user.js'
+
 export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '')
 
 export const STATUSES = ['Daxil oldu', 'Yoxlamada', 'Yönləndirildi', 'İcrada', 'Bağlandı', 'Rədd edildi']
@@ -8,7 +10,9 @@ export class ApiError extends Error {}
 async function request(path, options = {}) {
   let res
   try {
-    res = await fetch(API_URL + path, options)
+    const u = getUser()
+    const headers = { ...(options.headers || {}), ...(u ? { 'X-User-Id': String(u.id) } : {}) }
+    res = await fetch(API_URL + path, { ...options, headers })
   } catch {
     throw new ApiError('Server ilə əlaqə yoxdur')
   }
@@ -65,6 +69,12 @@ export const api = {
       ...(co_departments ? { co_departments } : {}),
     }),
   setStatus: (id, status) => postJson(`/documents/${id}/status`, { status }),
+  users: (q = '') => request('/users?' + new URLSearchParams({ q, limit: '40' })),
+  inbox: () => request('/inbox'),
+  route: (id) => request(`/documents/${id}/route`),
+  forward: (id, to_user_ids, purpose, comment) =>
+    postJson(`/documents/${id}/forward`, { to_user_ids, purpose, comment: comment || null }),
+  done: (assignmentId) => postJson(`/assignments/${assignmentId}/done`, {}),
   stats: () => request('/stats'),
   mailStatus: () => request('/mail/status'),
   mailPoll: () => request('/mail/poll', { method: 'POST' }),

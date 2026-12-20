@@ -155,6 +155,25 @@ def inbox(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return {"user": user_out(user), "items": items, "new": new, "sent": [assignment_out(a) for a in sent]}
 
 
+def can_forward(db: Session, doc: Document, user: User) -> tuple[bool, str]:
+    """A person forwards only while the document is on their desk: an open assignment to them,
+    or (registry / rector) a document nobody has sent yet."""
+    if doc.status in (STATUS_REJECTED, STATUS_CLOSED):
+        return False, "Sənəd bağlanıb və ya rədd edilib."
+    mine = db.scalar(select(Assignment.id).where(Assignment.document_id == doc.id, Assignment.to_user_id == user.id,
+                                                 Assignment.done_at.is_(None)).limit(1))
+    if mine:
+        return True, ""
+    started = db.scalar(select(Assignment.id).where(Assignment.document_id == doc.id).limit(1))
+    if not started and user.role in ("registrar", "rector"):
+        return True, ""
+    sent = db.scalar(select(Assignment.id).where(Assignment.document_id == doc.id,
+                                                 Assignment.from_user_id == user.id).limit(1))
+    if sent:
+        return False, "Siz bu sənədi artıq göndərmisiniz."
+    return False, "Sənəd sizə göndərilməyib."
+
+
 @router.get("/documents/{doc_id}/route")
 def route(doc_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     doc = db.get(Document, doc_id)
@@ -163,13 +182,21 @@ def route(doc_id: int, user: User = Depends(current_user), db: Session = Depends
     chain = db.scalars(select(Assignment).where(Assignment.document_id == doc_id).order_by(Assignment.at))
     open_mine = db.scalar(select(Assignment).where(Assignment.document_id == doc_id, Assignment.to_user_id == user.id,
                                                    Assignment.done_at.is_(None)))
+    ok, why = can_forward(db, doc, user)
     return {"chain": [assignment_out(a) for a in chain], "suggestion": suggestion(db, doc, user),
-            "my_assignment": assignment_out(open_mine) if open_mine else None, "me": user_out(user)}
+            "my_assignment": assignment_out(open_mine) if open_mine else None, "me": user_out(user),
+            "can_forward": ok, "cannot_reason": why}
+
+
+class ForwardItem(BaseModel):
+    user_id: int
+    purpose: str = P_EXEC
 
 
 class ForwardIn(BaseModel):
-    to_user_ids: list[int]
+    to_user_ids: list[int] = []
     purpose: str = P_EXEC
+    items: list[ForwardItem] = []  # per-recipient purpose (main executor + co-executors in one step)
     comment: Optional[str] = None
 
 
@@ -178,27 +205,40 @@ def forward(doc_id: int, body: ForwardIn, user: User = Depends(current_user), db
     doc = db.get(Document, doc_id)
     if not doc:
         raise HTTPException(404, "Sənəd tapılmadı")
-    if body.purpose not in PURPOSES:
+    items = body.items or [ForwardItem(user_id=i, purpose=body.purpose) for i in body.to_user_ids]
+    if any(it.purpose not in PURPOSES for it in items):
         raise HTTPException(400, "Məqsəd düzgün deyil")
-    targets = [db.get(User, i) for i in dict.fromkeys(body.to_user_ids)]
-    targets = [t for t in targets if t and t.id != user.id]
-    if not targets:
+    ok, why = can_forward(db, doc, user)
+    if not ok:
+        raise HTTPException(409, why)
+    pairs, seen = [], set()
+    for it in items:
+        t = db.get(User, it.user_id)
+        if t and t.id != user.id and t.id not in seen:
+            seen.add(t.id)
+            pairs.append((t, it.purpose))
+    if not pairs:
         raise HTTPException(400, "Alıcı seçilməyib")
+    targets = [t for t, _ in pairs]
     sug = suggestion(db, doc, user)
-    suggested = {r["user"]["id"] for r in sug["recipients"]} | {e["id"] for e in sug["employees"]}
+    ai_depts = {r["user"]["department"]["id"] for r in sug["recipients"] if r["user"].get("department")}
+    ai_users = {r["user"]["id"] for r in sug["recipients"]}
     now = datetime.now()
     for a in db.scalars(select(Assignment).where(Assignment.document_id == doc_id, Assignment.to_user_id == user.id,
                                                  Assignment.done_at.is_(None))):
         a.done_at = now
-    for t in targets:
-        db.add(Assignment(document_id=doc_id, from_user_id=user.id, to_user_id=t.id, purpose=body.purpose,
-                          comment=body.comment, followed_ai=(t.id in suggested) if suggested else None, at=now))
-    names = ", ".join(t.full_name for t in targets)
-    db.add(History(document_id=doc_id, actor=user.full_name, action=f"Göndərildi: {body.purpose}",
-                   old_value=None, new_value=names + (f" — {body.comment}" if body.comment else "")))
+    for t, purpose in pairs:
+        followed = None
+        if ai_users:  # a colleague from the same unit still counts as following the AI
+            followed = t.id in ai_users or (t.department_id in ai_depts)
+        db.add(Assignment(document_id=doc_id, from_user_id=user.id, to_user_id=t.id, purpose=purpose,
+                          comment=body.comment, followed_ai=followed, at=now))
+        db.add(History(document_id=doc_id, actor=user.full_name, action=f"Göndərildi: {purpose}", old_value=None,
+                       new_value=t.full_name + (f" — {body.comment}" if body.comment else "")))
+    main_purpose = pairs[0][1]
 
     main = targets[0]
-    if body.purpose == P_EXEC and main.department_id and user.role == "rector" \
+    if main_purpose == P_EXEC and main.department_id and user.role == "rector" \
             and main.department_id != doc.department_id:
         old = doc.department
         doc.department_id = main.department_id
@@ -207,7 +247,7 @@ def forward(doc_id: int, body: ForwardIn, user: User = Depends(current_user), db
         if doc.ai_department_id != main.department_id:
             db.add(Correction(document_id=doc_id, ai_department_id=doc.ai_department_id,
                               correct_department_id=main.department_id, comment=f"{user.full_name}: göndərmə zamanı"))
-    if body.purpose == P_EXEC:
+    if main_purpose == P_EXEC:
         new_status = STATUS_IN_PROGRESS if user.role in ("head", "employee") else STATUS_ROUTED
         if doc.status not in (new_status, STATUS_CLOSED):
             db.add(History(document_id=doc_id, actor=user.full_name, action="Status dəyişdi",

@@ -69,11 +69,11 @@ export const api = {
       ...(co_departments ? { co_departments } : {}),
     }),
   setStatus: (id, status) => postJson(`/documents/${id}/status`, { status }),
-  users: (q = '') => request('/users?' + new URLSearchParams({ q, limit: '40' })),
+  users: (q = '', departmentId = null) =>
+    request('/users?' + new URLSearchParams({ q, limit: '60', ...(departmentId ? { department_id: String(departmentId) } : {}) })),
   inbox: () => request('/inbox'),
   route: (id) => request(`/documents/${id}/route`),
-  forward: (id, to_user_ids, purpose, comment) =>
-    postJson(`/documents/${id}/forward`, { to_user_ids, purpose, comment: comment || null }),
+  forward: (id, items, comment) => postJson(`/documents/${id}/forward`, { items, comment: comment || null }),
   done: (assignmentId) => postJson(`/assignments/${assignmentId}/done`, {}),
   stats: () => request('/stats'),
   mailStatus: () => request('/mail/status'),
